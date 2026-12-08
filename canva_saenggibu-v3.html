@@ -1,0 +1,2870 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>함쌤의 WORK LAB - 프로젝트 생기부 작성기</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-canvas: #111317;
+      --bg-card: #181c22;
+      --bg-elev: #202630;
+      --ink-main: #f3f5f8;
+      --ink-muted: #a8b2c1;
+      --accent: #c84b31;
+      --accent-hover: #df583c;
+      --border-crisp: rgba(255, 255, 255, 0.5);
+      --border-soft: rgba(255, 255, 255, 0.25);
+    }
+
+    body {
+      font-family: 'Noto Sans KR', sans-serif;
+      background-color: var(--bg-canvas);
+      color: var(--ink-main);
+    }
+
+    .work-card {
+      background-color: var(--bg-card);
+      border: 1.5px solid var(--border-crisp);
+    }
+
+    .work-panel {
+      background-color: var(--bg-elev);
+      border: 1.5px solid var(--border-soft);
+    }
+
+    .work-input {
+      background-color: #111317;
+      color: var(--ink-main);
+      border: 1.5px solid var(--border-crisp);
+    }
+
+    .work-input:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+
+    .btn-accent {
+      background-color: var(--accent);
+      color: #ffffff;
+    }
+
+    .btn-accent:hover {
+      background-color: var(--accent-hover);
+    }
+
+    .btn-secondary-dark {
+      background-color: #252c37;
+      color: var(--ink-main);
+      border: 1.5px solid var(--border-crisp);
+    }
+
+    .btn-secondary-dark:hover {
+      background-color: #303947;
+    }
+
+    .header-pill-btn {
+      padding: 8px 18px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 800;
+      background-color: #222731;
+      color: #f3f5f8;
+      border: 1.5px solid rgba(255, 255, 255, 0.45);
+      transition: all 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .header-pill-btn:hover {
+      background-color: #2d3442;
+      border-color: rgba(255, 255, 255, 0.8);
+    }
+
+    .header-pill-btn.active-edit {
+      background-color: var(--accent);
+      color: #ffffff;
+      border-color: #ffffff;
+    }
+
+    body.teacher-edit-active .editable-rubric-note {
+      outline: 1.5px dashed rgba(255, 123, 97, 0.85);
+      outline-offset: 2px;
+      border-radius: 6px;
+    }
+
+    .collapse-btn {
+      padding: 5px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 800;
+      background-color: #252c37;
+      color: #f3f5f8;
+      border: 1.5px solid rgba(255, 255, 255, 0.45);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .collapse-btn:hover {
+      background-color: #323b4a;
+      border-color: rgba(255, 255, 255, 0.85);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- 상단 고정 내비게이션 바 (메인화면 · 교사 편집 2개 버튼) -->
+  <header class="sticky top-0 z-30 bg-[#181c22] border-b border-[rgba(255,255,255,0.45)] px-4 md:px-6 py-3.5">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <span class="px-2.5 py-1 rounded text-xs font-black tracking-wider bg-[#c84b31] text-white">WORK LAB</span>
+        <div>
+          <h1 class="text-lg md:text-xl font-black tracking-tight text-[#f3f5f8]">프로젝트 생기부 작성기</h1>
+          <p class="text-xs text-[#a8b2c1]">평가 칸별 운영 · 1명 단위 PDF 멀티모달 분석 · 자동 정렬 · Apps Script 중계</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2.5">
+        <button type="button" onclick="openWorkflowGuideModal()" class="header-pill-btn">업무 가이드</button>
+        <a href="./index.html" class="header-pill-btn">메인화면</a>
+        <button id="teacherEditBtn" type="button" onclick="toggleTeacherEditMode()" class="header-pill-btn">교사 편집</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 교사용 메인 작업대 -->
+  <main id="workspaceMain" class="flex-1 max-w-7xl w-full mx-auto px-4 md:px-6 py-6 space-y-6">
+
+    <!-- 통합 상단 제어 바 (시트 연동 상태 · 평가 칸 이동/전송 · 연동 설정 · 캐시 초기화) -->
+    <section class="work-card rounded-2xl p-4 md:p-5 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2.5">
+          <button id="backToHubBtn" type="button" onclick="goBackToMainHub()" class="hidden btn-secondary-dark px-3.5 py-2 rounded-xl text-xs md:text-sm font-bold transition">
+            ← 평가 칸 목록으로
+          </button>
+          <div>
+            <div id="unifiedBarEyebrow" class="text-xs font-bold text-[#c84b31]">Google Apps Script 중계</div>
+            <h2 id="activeSlotHeading" class="text-lg md:text-xl font-black text-[#f3f5f8]">평가 항목 관리</h2>
+          </div>
+          <span id="liveSheetStatusPill" class="px-3 py-1 rounded-full text-xs font-black bg-[#252c37] text-[#a8b2c1] border border-[rgba(255,255,255,0.4)]">
+            연동 대기 · URL 미입력
+          </span>
+          <span id="detailSlotTotalRows" class="hidden text-xs font-bold text-[#f3f5f8] px-2.5 py-1 rounded-lg bg-[#202630] border border-[rgba(255,255,255,0.2)]">
+            대상: 0건
+          </span>
+          <button id="sheetSyncSlotBtn" type="button" onclick="syncCurrentSlotAllClassesToSheet()" class="hidden btn-accent px-3.5 py-2 rounded-xl text-xs md:text-sm font-black transition">
+            시트 덮어쓰기
+          </button>
+          <button type="button" onclick="openWorkflowGuideModal()" class="btn-secondary-dark px-3 py-2 rounded-xl text-xs md:text-sm font-bold transition">
+            업무 가이드
+          </button>
+          <button type="button" onclick="checkLiveSheetStatus(true)" class="btn-secondary-dark px-3 py-2 rounded-xl text-xs md:text-sm font-bold transition">
+            시트 불러오기
+          </button>
+          <button id="toggleBtn_relay" type="button" onclick="toggleSectionCollapse('relay')" class="collapse-btn">연동 설정</button>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" onclick="clearLocalCache()" class="btn-secondary-dark px-3.5 py-2 rounded-xl text-xs md:text-sm font-bold text-[#ff8a73] transition">
+            캐시 초기화
+          </button>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-[#a8b2c1] pt-1 border-t border-[rgba(255,255,255,0.15)]">
+        <span id="liveSheetMetaText">최근 동기화 기록 없음</span>
+        <span id="detailSheetDetailText" class="hidden"></span>
+        <span id="detailSheetStatusBadge" class="hidden"></span>
+      </div>
+
+      <div id="collapseBody_relay" class="hidden space-y-3 pt-3 border-t border-[rgba(255,255,255,0.2)]">
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div class="md:col-span-2">
+            <label class="block text-xs font-bold text-[#a8b2c1] mb-1">Google Apps Script 웹 앱 URL (/exec · Gemini 중계 & 시트 전송)</label>
+            <input id="sheetWebhookInput" type="url" oninput="handleSheetUrlInput()" placeholder="https://script.google.com/macros/s/.../exec" class="work-input w-full rounded-xl px-3 py-2 text-xs" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-[#a8b2c1] mb-1">Gemini 모델 (Apps Script 전달용)</label>
+            <select id="geminiModelSelect" onchange="saveRelaySettings()" class="work-input w-full rounded-xl px-3 py-2 text-xs font-bold">
+              <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (권장)</option>
+              <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite</option>
+              <option value="gemini-2.5-flash">gemini-2.5-flash (레거시)</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- 마지막 Gemini / Apps Script 호출 진단 로그 패널 -->
+        <div class="work-panel rounded-xl p-3 space-y-1.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs font-black text-[#f3f5f8]">최근 AI·시트 중계 진단 로그</span>
+            <span id="relayDiagnosticBadge" class="text-[11px] font-bold px-2 py-0.5 rounded bg-[#252c37] text-[#a8b2c1] border border-[rgba(255,255,255,0.25)]">
+              대기 중
+            </span>
+          </div>
+          <pre id="relayDiagnosticLog" class="text-[11px] text-[#a8b2c1] whitespace-pre-wrap break-all leading-relaxed bg-[#111317] border border-[rgba(255,255,255,0.2)] rounded-lg p-2.5">아직 AI 문구 생성 또는 시트 호출 기록이 없습니다. 오류가 발생하면 여기에 상세 사유가 표시됩니다.</pre>
+        </div>
+
+        <p class="text-xs text-[#a8b2c1]">
+          ※ Gemini API 키는 Apps Script 속성에서 중계 처리하며, 로컬 <code>file://</code> 경로에서는 브라우저 CORS 정책으로 <code>fetch</code> 요청이 제한될 수 있으므로 로컬 서버나 웹 호스팅 환경에서 실행하세요.
+        </p>
+      </div>
+    </section>
+
+    <!-- 뷰 A: 평가 칸 목록(임의 생성·삭제 및 입장) -->
+    <section id="slotHubSection" class="work-card rounded-2xl p-5 md:p-6 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-[rgba(255,255,255,0.25)] pb-4">
+        <div>
+          <span class="inline-block px-2.5 py-0.5 rounded text-xs font-black bg-[#c84b31] text-white mb-1">평가 칸 선택</span>
+          <h2 class="text-xl font-black text-[#f3f5f8]">평가 항목(칸) 관리</h2>
+          <p class="text-xs md:text-sm text-[#a8b2c1] mt-0.5">
+            과목·수행평가·창체 활동별로 평가 칸을 자유롭게 만들고 지운 뒤, 원하는 칸에 들어가 작업하세요.
+          </p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="createAssessmentSlot()" class="btn-accent px-4 py-2.5 rounded-xl text-xs md:text-sm font-black transition">
+            + 새 평가 칸 만들기
+          </button>
+          <button id="toggleBtn_hub" type="button" onclick="toggleSectionCollapse('hub')" class="collapse-btn">접기</button>
+        </div>
+      </div>
+
+      <div id="collapseBody_hub">
+        <div id="slotCardsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <!-- JS 렌더링 -->
+        </div>
+      </div>
+    </section>
+
+    <!-- 뷰 B: 선택된 평가 칸 내부 워크플로우 -->
+    <section id="slotDetailSection" class="hidden space-y-6">
+
+      <!-- 1단계: 평가 기준 및 수행평가 설명 -->
+      <div class="work-card rounded-2xl p-5 md:p-6 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-[rgba(255,255,255,0.25)] pb-4">
+          <div>
+            <span class="inline-block px-2.5 py-0.5 rounded text-xs font-black bg-[#c84b31] text-white mb-1">1단계 · 평가 기준 & 수행 설명</span>
+            <h3 class="text-lg md:text-xl font-black text-[#f3f5f8]">평가 기준표 및 수행평가 안내</h3>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <label for="rubricCaptureInput" class="btn-secondary-dark px-3 py-2 rounded-lg text-xs font-bold cursor-pointer transition">
+              평가기준안 캡처 업로드
+            </label>
+            <input
+              id="rubricCaptureInput"
+              type="file"
+              accept="image/*"
+              onchange="handleRubricCaptureUpload(event)"
+              class="hidden"
+            />
+            <button type="button" onclick="addRubricCriterion()" class="btn-accent px-3 py-2 rounded-lg text-xs font-bold transition">
+              + 평가 요소 추가
+            </button>
+            <button id="toggleBtn_step1" type="button" onclick="toggleSectionCollapse('step1')" class="collapse-btn">접기</button>
+          </div>
+        </div>
+
+        <div id="collapseBody_step1" class="space-y-4">
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div>
+              <label class="block text-xs font-bold text-[#a8b2c1] mb-1">과목 / 영역명</label>
+              <input id="rubricSubject" type="text" oninput="syncRubricMeta()" class="work-input editable-rubric-note w-full rounded-xl px-3.5 py-2.5 text-sm font-bold" placeholder="예: 정보, 통합사회, 진로, 창체" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-[#a8b2c1] mb-1">수행평가 / 프로젝트명</label>
+              <input id="rubricTitle" type="text" oninput="syncRubricMeta()" class="work-input editable-rubric-note w-full rounded-xl px-3.5 py-2.5 text-sm font-bold" placeholder="예: 다. AI 세상 탐색하기" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-[#a8b2c1] mb-1">수행 활동 유형</label>
+              <select id="rubricActivityType" onchange="syncRubricMeta()" class="work-input editable-rubric-note w-full rounded-xl px-3.5 py-2.5 text-sm font-bold">
+                <option value="구술·발표">구술·발표</option>
+                <option value="서술·논술">서술·논술</option>
+                <option value="토의·토론">토의·토론</option>
+                <option value="프로젝트">프로젝트</option>
+                <option value="실험·실습">실험·실습</option>
+                <option value="포트폴리오">포트폴리오</option>
+                <option value="기타">기타</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-bold text-[#a8b2c1] mb-1">성취기준</label>
+              <textarea id="rubricStandards" rows="3" oninput="syncRubricMeta()" class="work-input editable-rubric-note w-full rounded-xl p-3 text-sm leading-relaxed"></textarea>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-[#a8b2c1] mb-1">수행평가 설명 / 핵심 확인 사항</label>
+              <textarea id="rubricDescription" rows="3" oninput="syncRubricMeta()" class="work-input editable-rubric-note w-full rounded-xl p-3 text-sm leading-relaxed"></textarea>
+            </div>
+          </div>
+
+          <div id="criteriaContainer" class="space-y-3 pt-1">
+            <!-- JS 렌더링 -->
+          </div>
+        </div>
+      </div>
+
+      <!-- 2단계: 반 선택 · 학생 명단 불러오기(xlsx/csv) · 1명 단위 PDF 업로드 -->
+      <div class="work-card rounded-2xl p-5 md:p-6 space-y-4">
+        <div class="flex flex-wrap items-start justify-between gap-3 border-b border-[rgba(255,255,255,0.25)] pb-4">
+          <div class="space-y-1">
+            <span class="inline-block px-2.5 py-0.5 rounded text-xs font-black bg-[#c84b31] text-white mb-1">2단계 · 반 선택 · 명단 불러오기 · 1명 단위 PDF 업로드</span>
+            <h3 class="text-lg md:text-xl font-black text-[#f3f5f8]">반별 진행 현황 · 학생 명단 불러오기 · PDF 산출물 업로드</h3>
+            <p class="text-xs md:text-sm text-[#a8b2c1]">
+              각 반별로 <strong class="text-[#f3f5f8]">xlsx/csv 명단</strong>을 불러와 학생을 미리 등록하거나, 한 번에 한 명의 학생 PDF 파일을 올려 추가하고 학번·이름 순으로 자동 정렬합니다.
+            </p>
+          </div>
+          <button id="toggleBtn_step2" type="button" onclick="toggleSectionCollapse('step2')" class="collapse-btn">접기</button>
+        </div>
+
+        <div id="collapseBody_step2" class="space-y-4">
+          <!-- 반별 상태 포함 탭 (1반~9반) -->
+          <div id="classStatusTabs" class="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-9 gap-2">
+            <!-- JS 렌더링 -->
+          </div>
+
+          <!-- 반별 학생 명단(xlsx/csv) 불러오기 패널 -->
+          <div class="work-panel rounded-xl p-4 space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <span class="text-xs font-black text-[#f3f5f8]"><span id="rosterTargetLabel">1반</span> 학생 명단 불러오기 (xlsx · csv)</span>
+                <p class="text-[11px] text-[#a8b2c1] mt-0.5">
+                  학번 열과 이름 열이 분리된 반별 xlsx/csv 파일을 올리면 선택된 반에 명단이 반영됩니다. (반별 개별 파일로 불러오는 방식이 안정적입니다.)
+                </p>
+              </div>
+              <label for="rosterFileInput" class="btn-secondary-dark px-3.5 py-2 rounded-lg text-xs font-black cursor-pointer transition">
+                명단 파일 선택 (.xlsx, .csv)
+              </label>
+              <input
+                id="rosterFileInput"
+                type="file"
+                accept=".xlsx,.xls,.csv,text/csv"
+                onchange="handleRosterFileUpload(event)"
+                class="hidden"
+              />
+            </div>
+            <p id="rosterImportStatus" class="text-xs text-[#a8b2c1]">
+              아직 불러온 명단 파일이 없습니다.
+            </p>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 items-stretch">
+            <div id="singleUploadBox" class="lg:col-span-2 work-panel rounded-xl p-4 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <label for="pdfFileInput" class="block text-sm font-black text-[#f3f5f8]">
+                  <span id="uploadTargetLabel">1반</span> 학생 1명 PDF 파일 업로드
+                </label>
+                <button type="button" onclick="sortCurrentClassStudents()" class="btn-secondary-dark px-3 py-1.5 rounded-lg text-xs font-bold transition">
+                  학번·이름순 재정렬
+                </button>
+              </div>
+              <input
+                id="pdfFileInput"
+                type="file"
+                accept=".pdf,application/pdf"
+                onchange="handleSinglePdfUpload(event)"
+                class="work-input w-full rounded-xl p-2.5 text-sm file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-black file:bg-[#c84b31] file:text-white hover:file:bg-[#df583c]"
+              />
+              <p id="pdfParseStatus" class="text-xs text-[#a8b2c1]">
+                학생 1명의 PDF를 선택하면 학번·이름을 자동 정렬하고, PDF 내 텍스트와 페이지 이미지를 제미나이에 전달해 생기부 문구를 작성합니다.
+              </p>
+            </div>
+
+            <div class="work-panel rounded-xl p-4 flex flex-col justify-between gap-3">
+              <div>
+                <div class="text-xs font-bold text-[#a8b2c1]">선택 반 관리</div>
+                <p id="activeWorkStudentHint" class="text-xs text-[#a8b2c1] mt-1 leading-relaxed">
+                  현재 검토 중인 학생이 있으면 완료 처리 후 다음 학생을 업로드하세요.
+                </p>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <button type="button" onclick="addManualStudent()" class="btn-secondary-dark flex-1 px-3 py-2 rounded-lg text-xs font-bold transition">
+                  + 학생 수동 추가
+                </button>
+                <button type="button" onclick="clearCurrentClassStudents()" class="btn-secondary-dark px-3 py-2 rounded-lg text-xs font-bold text-[#ff8a73] transition">
+                  이 반 비우기
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3단계: 학생별 카드 (PDF 보기 · 완료 · 삭제 · 발표 메모 · 교사 요청사항 & 재작성) -->
+      <div class="space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-3">
+            <h3 id="studentListHeading" class="text-xl font-black text-[#f3f5f8]">1반 학생 목록 (0명)</h3>
+            <button id="toggleBtn_step3" type="button" onclick="toggleSectionCollapse('step3')" class="collapse-btn">접기</button>
+          </div>
+          <span class="text-xs text-[#a8b2c1]">
+            <strong>발표 메모</strong>에 발표 내용을 적고, <strong>검토하기</strong>나 옆 패널에서 <strong>교사 요청사항</strong>을 적고 <strong>재작성</strong>한 뒤 <strong>완료</strong>를 누르세요.
+          </span>
+        </div>
+
+        <div id="collapseBody_step3" class="space-y-4">
+          <div id="studentListContainer" class="space-y-4">
+            <!-- JS 렌더링 -->
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- 업무 가이드 모달 (한 장의 워크플로우 다이어그램) -->
+  <div id="workflowGuideModal" class="hidden fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4" onclick="if(event.target.id==='workflowGuideModal') closeWorkflowGuideModal()">
+    <div class="work-card max-w-6xl w-full max-h-[92vh] rounded-2xl p-4 md:p-6 flex flex-col gap-4 overflow-y-auto">
+      <div class="flex items-center justify-between gap-3 border-b border-[rgba(255,255,255,0.25)] pb-3">
+        <div>
+          <span class="text-xs font-black tracking-wider text-[#c84b31]">WORKFLOW GUIDE</span>
+          <h4 class="text-lg md:text-xl font-black text-[#f3f5f8]">캔바 생기부 작성기 업무 워크플로우</h4>
+        </div>
+        <button type="button" onclick="closeWorkflowGuideModal()" class="btn-secondary-dark px-3.5 py-1.5 rounded-lg text-xs font-bold">
+          × 닫기
+        </button>
+      </div>
+
+      <div class="work-panel rounded-2xl p-3 md:p-5 overflow-x-auto">
+        <svg viewBox="0 0 1280 540" class="w-full h-auto min-w-[760px] rounded-xl bg-[#111317] border border-[rgba(255,255,255,0.25)]" role="img" aria-label="캔바 생기부 작성기 업무 워크플로우">
+          <rect x="0" y="0" width="1280" height="540" fill="#111317" />
+          <text x="56" y="64" fill="#f3f5f8" font-size="28" font-weight="900">캔바 생기부 작성기 업무 워크플로우</text>
+          <rect x="448" y="40" width="142" height="30" rx="15" fill="#202630" stroke="rgba(255,255,255,0.35)" />
+          <text x="519" y="60" fill="#a8b2c1" font-size="12" font-weight="800" text-anchor="middle">WORKFLOW GUIDE</text>
+
+          <!-- Step 01 -->
+          <rect x="56" y="108" width="262" height="372" rx="18" fill="#181c22" stroke="rgba(255,255,255,0.35)" stroke-width="1.5" />
+          <text x="84" y="158" fill="#c84b31" font-size="32" font-weight="900">01</text>
+          <text x="84" y="206" fill="#f3f5f8" font-size="22" font-weight="900">평가기준안</text>
+          <text x="84" y="234" fill="#f3f5f8" font-size="22" font-weight="900">캡처 인식</text>
+          <line x1="84" y1="258" x2="290" y2="258" stroke="rgba(255,255,255,0.16)" />
+          <text x="84" y="294" fill="#b4bcc8" font-size="15">• 캡처 이미지로 기준 자동 반영</text>
+          <text x="84" y="324" fill="#b4bcc8" font-size="15">• 성취기준·수행설명 확인</text>
+          <text x="84" y="354" fill="#b4bcc8" font-size="15">• 매우우수·우수·보통 척도 설정</text>
+
+          <!-- Arrow 1->2 -->
+          <line x1="324" y1="294" x2="366" y2="294" stroke="#c84b31" stroke-width="3" />
+          <polygon points="366,287 380,294 366,301" fill="#c84b31" />
+
+          <!-- Step 02 -->
+          <rect x="386" y="108" width="262" height="372" rx="18" fill="#181c22" stroke="rgba(255,255,255,0.35)" stroke-width="1.5" />
+          <text x="414" y="158" fill="#c84b31" font-size="32" font-weight="900">02</text>
+          <text x="414" y="206" fill="#f3f5f8" font-size="22" font-weight="900">반별 명단 &amp;</text>
+          <text x="414" y="234" fill="#f3f5f8" font-size="22" font-weight="900">발표 메모</text>
+          <line x1="414" y1="258" x2="620" y2="258" stroke="rgba(255,255,255,0.16)" />
+          <text x="414" y="294" fill="#b4bcc8" font-size="15">• xlsx/csv 명단 불러오기</text>
+          <text x="414" y="324" fill="#b4bcc8" font-size="15">• 학번·이름 기준 자동 정렬</text>
+          <text x="414" y="354" fill="#b4bcc8" font-size="15">• 발표 관찰 메모 사전 기록</text>
+
+          <!-- Arrow 2->3 -->
+          <line x1="654" y1="294" x2="696" y2="294" stroke="#c84b31" stroke-width="3" />
+          <polygon points="696,287 710,294 696,301" fill="#c84b31" />
+
+          <!-- Step 03 -->
+          <rect x="716" y="108" width="262" height="372" rx="18" fill="#181c22" stroke="rgba(255,255,255,0.35)" stroke-width="1.5" />
+          <text x="744" y="158" fill="#c84b31" font-size="32" font-weight="900">03</text>
+          <text x="744" y="206" fill="#f3f5f8" font-size="22" font-weight="900">PDF 분석 &amp;</text>
+          <text x="744" y="234" fill="#f3f5f8" font-size="22" font-weight="900">자동 재검토</text>
+          <line x1="744" y1="258" x2="950" y2="258" stroke="rgba(255,255,255,0.16)" />
+          <text x="744" y="294" fill="#b4bcc8" font-size="15">• 학생 1명 PDF 업로드 후 분석</text>
+          <text x="744" y="324" fill="#b4bcc8" font-size="15">• 초안 생성 및 균형 재검토</text>
+          <text x="744" y="354" fill="#b4bcc8" font-size="15">• 검토하기에서 요청사항 재작성</text>
+
+          <!-- Arrow 3->4 -->
+          <line x1="984" y1="294" x2="1026" y2="294" stroke="#c84b31" stroke-width="3" />
+          <polygon points="1026,287 1040,294 1026,301" fill="#c84b31" />
+
+          <!-- Step 04 -->
+          <rect x="1046" y="108" width="178" height="372" rx="18" fill="#181c22" stroke="rgba(255,255,255,0.35)" stroke-width="1.5" />
+          <text x="1068" y="158" fill="#c84b31" font-size="32" font-weight="900">04</text>
+          <text x="1068" y="206" fill="#f3f5f8" font-size="21" font-weight="900">완료 &amp;</text>
+          <text x="1068" y="234" fill="#f3f5f8" font-size="21" font-weight="900">시트 덮어쓰기</text>
+          <line x1="1068" y1="258" x2="1202" y2="258" stroke="rgba(255,255,255,0.16)" />
+          <text x="1068" y="294" fill="#b4bcc8" font-size="14">• 완료 시 자동 전송</text>
+          <text x="1068" y="324" fill="#b4bcc8" font-size="14">• 시트 덮어쓰기 지원</text>
+          <text x="1068" y="354" fill="#b4bcc8" font-size="14">• 시트 불러오기 연동</text>
+        </svg>
+      </div>
+    </div>
+  </div>
+
+  <!-- 업로드한 학생 PDF 바로 보기 + 오른쪽 교사 요청사항 & 재작성 분할 모달 -->
+  <div id="pdfViewerModal" class="hidden fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4" onclick="if(event.target.id==='pdfViewerModal') closePdfViewerModal()">
+    <div class="work-card max-w-6xl w-full h-[90vh] rounded-2xl p-5 flex flex-col gap-4">
+      <div class="flex items-center justify-between gap-3 border-b border-[rgba(255,255,255,0.25)] pb-3">
+        <div>
+          <span class="text-xs font-black text-[#c84b31]">학생 PDF 산출물 &amp; 교사 요청사항 재작성</span>
+          <h4 id="pdfViewerTitle" class="text-lg font-black text-[#f3f5f8]">학생 파일</h4>
+        </div>
+        <div id="pdfViewerHeaderActions" class="flex items-center gap-2">
+          <button type="button" onclick="closePdfViewerModal()" class="btn-secondary-dark px-3.5 py-1.5 rounded-lg text-xs font-bold">
+            닫기
+          </button>
+        </div>
+      </div>
+
+      <div class="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <!-- 좌측(7칸): PDF 페이지 미리보기 -->
+        <div id="pdfViewerBody" class="lg:col-span-7 h-full overflow-y-auto space-y-4 pr-1">
+          <!-- JS 렌더링 -->
+        </div>
+
+        <!-- 우측(5칸): 생기부 문구 & 교사 요청사항 바로 입력/재작성 -->
+        <div id="pdfViewerSidePanel" class="lg:col-span-5 h-full overflow-y-auto work-panel rounded-xl p-4 space-y-3">
+          <!-- JS 렌더링 -->
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 삭제 확인 팝업 모달 -->
+  <div id="deleteConfirmModal" class="hidden fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4" onclick="if(event.target.id==='deleteConfirmModal') closeDeleteConfirmModal()">
+    <div class="work-card max-w-md w-full rounded-2xl p-6 space-y-4">
+      <div>
+        <span class="text-xs font-black text-[#ff8a73]">삭제 확인</span>
+        <h4 class="text-lg font-black text-[#f3f5f8] mt-1">정말 삭제하시겠습니까?</h4>
+        <p id="deleteConfirmMessage" class="text-xs text-[#a8b2c1] mt-1.5 leading-relaxed">
+          선택한 학생 항목과 생성된 생기부 문구가 삭제됩니다.
+        </p>
+      </div>
+      <div class="flex items-center justify-end gap-2 pt-2">
+        <button type="button" onclick="closeDeleteConfirmModal()" class="btn-secondary-dark px-4 py-2 rounded-xl text-xs font-bold">
+          취소
+        </button>
+        <button id="deleteConfirmActionBtn" type="button" class="btn-accent px-4 py-2 rounded-xl text-xs font-black">
+          삭제
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 안내 토스트 -->
+  <div id="toastBanner" class="hidden fixed bottom-5 right-5 z-50 bg-[#202630] text-[#f3f5f8] border border-[rgba(255,255,255,0.5)] px-4 py-3 rounded-xl text-sm font-bold shadow-xl">
+    메시지
+  </div>
+
+  <script>
+    if (window.pdfjsLib) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    }
+
+    const STORAGE_KEY = 'worklab_project_saenggibu_v7';
+    const pdfSessionStore = new Map();
+    let pendingDeleteStudentId = null;
+    let activeViewerStudentId = null;
+
+    function createAiWorldPreset() {
+      return {
+        subject: '정보',
+        title: '다. AI 세상 탐색하기',
+        activityType: '구술·발표',
+        standards: '[9정04-05] 인공지능 학습에 필요한 데이터의 수집과 활용에서 발생하는 윤리적인 문제의 해결 방안을 구상한다.
+[9정05-01] 디지털 사회의 특성을 탐구하고, 사회 변화에 따른 직업의 변화를 탐구한다.',
+        description: '캔바 산출물을 바탕으로 인공지능 윤리 문제와 해결방안, 디지털 사회의 특성과 AI 기술, 사회 변화에 따른 직업 변화를 얼마나 정확하고 구체적으로 탐구·발표했는지 확인하여 생기부 문구를 작성합니다.',
+        criteria: [
+          {
+            id: 'crit-1',
+            name: '인공지능 윤리 문제 분석 및 해결방안 구상하기',
+            levels: {
+              '매우우수': '인공지능 기술의 윤리적 문제를 분석하고 타당한 해결 방안을 구상하여 발표함',
+              '우수': '인공지능 기술의 윤리적 문제를 분석하였으나 타당한 해결방안을 부분적으로 구상하여 발표함',
+              '보통': '인공지능 기술의 윤리적 문제를 분석하지 못함'
+            }
+          },
+          {
+            id: 'crit-2',
+            name: '디지털 사회의 특성과 인공지능 기술 탐구하기',
+            levels: {
+              '매우우수': '디지털 사회의 특성을 분석하고 관련된 인공지능 기술을 정확하게 탐구하여 발표함',
+              '우수': '디지털 사회의 특성을 분석하였으나 관련된 인공지능 기술을 부분적으로 탐구하여 발표함',
+              '보통': '디지털 사회의 특성을 분석하지 못함'
+            }
+          },
+          {
+            id: 'crit-3',
+            name: '사회 변화에 따른 직업의 변화 탐구하기',
+            levels: {
+              '매우우수': '디지털 사회 변화를 분석하고 인공지능 기술로 인한 직업적 변화상을 정확하게 탐구하여 발표함',
+              '우수': '디지털 사회 변화를 분석하였으나 인공지능 기술로 인한 직업적 변화상을 부분적으로 탐구하여 발표함',
+              '보통': '디지털 사회 변화를 분석하지 못함'
+            }
+          }
+        ]
+      };
+    }
+
+    function createEmptyClassMap() {
+      const map = {};
+      for (let c = 1; c <= 9; c++) {
+        map[String(c)] = { students: [] };
+      }
+      return map;
+    }
+
+    function createSlot(id, presetData) {
+      return {
+        id: id,
+        rubric: presetData,
+        activeClass: '1',
+        classes: createEmptyClassMap()
+      };
+    }
+
+    function createDefaultCollapsedSections() {
+      return {
+        relay: true,
+        hub: false,
+        step1: false,
+        step2: false,
+        step3: false
+      };
+    }
+
+    function createDefaultState() {
+      const firstSlot = createSlot('slot-ai-world', createAiWorldPreset());
+      return {
+        teacherEditMode: false,
+        viewMode: 'hub',
+        activeSlotId: firstSlot.id,
+        slots: [firstSlot],
+        collapsedSections: createDefaultCollapsedSections(),
+        relaySettings: {
+          model: 'gemini-3.5-flash-lite',
+          sheetUrl: '',
+          syncState: 'idle',
+          lastSyncedAt: '',
+          lastStatusMessage: '',
+          lastDiagnosticText: '아직 AI 문구 생성 또는 시트 호출 기록이 없습니다. 오류가 발생하면 여기에 상세 사유가 표시됩니다.',
+          lastDiagnosticOk: null
+        }
+      };
+    }
+
+    let state = loadState();
+    let statusPollTimer = null;
+
+    function loadState() {
+      const base = createDefaultState();
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY)
+          || localStorage.getItem('worklab_project_saenggibu_v6')
+          || localStorage.getItem('worklab_project_saenggibu_v5')
+          || localStorage.getItem('worklab_project_saenggibu_v4');
+        if (!raw) return base;
+        const parsed = JSON.parse(raw);
+        const slots = Array.isArray(parsed.slots) && parsed.slots.length > 0
+          ? parsed.slots.map(s => {
+              const normClasses = createEmptyClassMap();
+              for (let c = 1; c <= 9; c++) {
+                const key = String(c);
+                const rawStudents = Array.isArray(s.classes?.[key]?.students) ? s.classes[key].students : [];
+                normClasses[key] = {
+                  students: rawStudents.map(st => ({
+                    ...st,
+                    hasPdf: typeof st.hasPdf === 'boolean' ? st.hasPdf : Boolean((st.extractedText || '').trim() || (st.sourceFile && st.sourceFile.toLowerCase().endsWith('.pdf'))),
+                    completed: Boolean(st.completed)
+                  }))
+                };
+              }
+              return {
+                id: s.id || ('slot-' + Math.random().toString(36).slice(2, 7)),
+                rubric: {
+                  ...createAiWorldPreset(),
+                  ...(s.rubric || {}),
+                  criteria: Array.isArray(s.rubric?.criteria) && s.rubric.criteria.length > 0
+                    ? s.rubric.criteria
+                    : createAiWorldPreset().criteria
+                },
+                activeClass: s.activeClass || '1',
+                classes: normClasses
+              };
+            })
+          : base.slots;
+
+        const activeSlotId = slots.some(s => s.id === parsed.activeSlotId)
+          ? parsed.activeSlotId
+          : slots[0].id;
+
+        return {
+          teacherEditMode: Boolean(parsed.teacherEditMode),
+          viewMode: parsed.viewMode === 'detail' ? 'detail' : 'hub',
+          activeSlotId: activeSlotId,
+          slots: slots,
+          collapsedSections: {
+            ...createDefaultCollapsedSections(),
+            ...(parsed.collapsedSections || {})
+          },
+          relaySettings: {
+            ...base.relaySettings,
+            ...(parsed.relaySettings || {}),
+            model: (!parsed.relaySettings?.model || parsed.relaySettings.model === 'gemini-2.5-pro')
+              ? 'gemini-3.5-flash-lite'
+              : (parsed.relaySettings.model === 'gemini-2.5-flash' ? 'gemini-3.5-flash-lite' : parsed.relaySettings.model)
+          }
+        };
+      } catch (e) {
+        return base;
+      }
+    }
+
+    function persistState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        showToast('브라우저 저장 공간 한계로 일부 데이터가 저장되지 않았습니다.');
+      }
+      updateActiveSlotHeading();
+      renderLiveSheetStatus();
+      renderDiagnosticLog();
+    }
+
+    function setDiagnosticLog(isOk, detailText) {
+      state.relaySettings.lastDiagnosticOk = isOk;
+      state.relaySettings.lastDiagnosticText = `[${formatNowTime()}] ${detailText}`;
+      renderDiagnosticLog();
+    }
+
+    function renderDiagnosticLog() {
+      const badge = document.getElementById('relayDiagnosticBadge');
+      const logEl = document.getElementById('relayDiagnosticLog');
+      const okVal = state.relaySettings.lastDiagnosticOk;
+      const textVal = state.relaySettings.lastDiagnosticText || '기록 없음';
+
+      if (logEl) {
+        logEl.textContent = textVal;
+      }
+      if (badge) {
+        if (okVal === true) {
+          badge.textContent = '정상';
+          badge.className = 'text-[11px] font-bold px-2 py-0.5 rounded bg-[#1f4733] text-[#8ef0b8] border border-[rgba(142,240,184,0.5)]';
+        } else if (okVal === false) {
+          badge.textContent = '오류 확인';
+          badge.className = 'text-[11px] font-bold px-2 py-0.5 rounded bg-[#4a251d] text-[#ffaa96] border border-[rgba(255,170,150,0.55)]';
+        } else {
+          badge.textContent = '대기 중';
+          badge.className = 'text-[11px] font-bold px-2 py-0.5 rounded bg-[#252c37] text-[#a8b2c1] border border-[rgba(255,255,255,0.25)]';
+        }
+      }
+    }
+
+    function getActiveSlot() {
+      return state.slots.find(s => s.id === state.activeSlotId) || state.slots[0];
+    }
+
+    function formatNowTime() {
+      const d = new Date();
+      const hh = String(d.getHours()).padStart(2, '0');
+      const mm = String(d.getMinutes()).padStart(2, '0');
+      const ss = String(d.getSeconds()).padStart(2, '0');
+      return `${hh}:${mm}:${ss}`;
+    }
+
+    function toggleTeacherEditMode() {
+      state.teacherEditMode = !state.teacherEditMode;
+      persistState();
+      syncTeacherEditUi();
+      showToast(state.teacherEditMode ? '교사 편집 모드를 켰습니다. 평가 기준과 내용을 수정할 수 있습니다.' : '교사 편집 모드를 종료했습니다.');
+    }
+
+    function syncTeacherEditUi() {
+      const btn = document.getElementById('teacherEditBtn');
+      document.body.classList.toggle('teacher-edit-active', Boolean(state.teacherEditMode));
+      if (btn) {
+        btn.classList.toggle('active-edit', Boolean(state.teacherEditMode));
+        btn.textContent = state.teacherEditMode ? '교사 편집 중' : '교사 편집';
+      }
+    }
+
+    function renderLiveSheetStatus() {
+      const url = (state.relaySettings.sheetUrl || '').trim();
+      const syncState = state.relaySettings.syncState || 'idle';
+      const lastSynced = state.relaySettings.lastSyncedAt || '';
+      const msg = state.relaySettings.lastStatusMessage || '';
+
+      const pill = document.getElementById('liveSheetStatusPill');
+      const metaText = document.getElementById('liveSheetMetaText');
+
+      const detailBadge = document.getElementById('detailSheetStatusBadge');
+      const detailText = document.getElementById('detailSheetDetailText');
+      const totalRowsEl = document.getElementById('detailSlotTotalRows');
+
+      let badgeLabel = '시트 미연결';
+      let pillLabel = '연동 대기 · URL 미입력';
+      let pillClass = 'bg-[#252c37] text-[#a8b2c1] border-[rgba(255,255,255,0.4)]';
+
+      if (!url) {
+        badgeLabel = '시트 미연결';
+        pillLabel = '연동 대기 · URL 미입력';
+      } else if (!url.startsWith('https://script.google.com/')) {
+        badgeLabel = 'URL 형식 확인';
+        pillLabel = '연결 확인 필요 · /exec 주소 확인';
+        pillClass = 'bg-[#4a251d] text-[#ffaa96] border-[rgba(255,170,150,0.55)]';
+      } else if (syncState === 'syncing') {
+        badgeLabel = '시트 동기화 중';
+        pillLabel = '시트 동기화 중...';
+        pillClass = 'bg-[#3b2d19] text-[#ffd28a] border-[rgba(255,210,138,0.55)]';
+      } else if (syncState === 'error') {
+        badgeLabel = '시트 응답 확인 필요';
+        pillLabel = '시트 응답 확인 필요';
+        pillClass = 'bg-[#4a251d] text-[#ffaa96] border-[rgba(255,170,150,0.55)]';
+      } else {
+        badgeLabel = '시트 연결됨';
+        pillLabel = lastSynced ? `시트 연결됨 · 최종 반영 ${lastSynced}` : '시트 연결됨';
+        pillClass = 'bg-[#1f4733] text-[#8ef0b8] border-[rgba(142,240,184,0.5)]';
+      }
+
+      if (pill) {
+        pill.textContent = pillLabel;
+        pill.className = `px-3 py-1 rounded-full text-xs font-black border ${pillClass}`;
+      }
+      if (metaText) {
+        metaText.textContent = msg || (url ? 'Apps Script 중계 준비됨' : 'URL을 입력하면 시트 상황을 표시합니다.');
+      }
+
+      if (detailBadge) {
+        detailBadge.textContent = badgeLabel;
+        detailBadge.className = `px-2 py-0.5 rounded font-bold border ${pillClass}`;
+      }
+      if (detailText) {
+        detailText.textContent = msg || (url ? (lastSynced ? `최근 전송 시각: ${lastSynced}` : '시트 상태 확인 또는 전송 대기 중') : '상단 Apps Script URL을 입력하세요.');
+      }
+      if (totalRowsEl) {
+        const slot = getActiveSlot();
+        const count = buildSlotAllClassesRows(slot).length;
+        totalRowsEl.textContent = `현재 평가 대상: ${count}건`;
+      }
+    }
+
+    async function checkLiveSheetStatus(showNotice) {
+      const url = (state.relaySettings.sheetUrl || '').trim();
+      if (!url || !url.startsWith('https://script.google.com/')) {
+        renderLiveSheetStatus();
+        if (showNotice) showToast('먼저 유효한 Google Apps Script 웹 앱 URL(/exec)을 입력하세요.');
+        return;
+      }
+      if (window.location.protocol === 'file:') {
+        state.relaySettings.syncState = 'error';
+        state.relaySettings.lastStatusMessage = 'file:// 환경에서는 브라우저 CORS 정책으로 상태 조회가 제한될 수 있습니다. 웹 주소로 열어주세요.';
+        setDiagnosticLog(false, 'GET 상태 확인 차단: file:// 프로토콜에서 실행 중입니다.');
+        persistState();
+        if (showNotice) showToast('로컬 서버나 웹 호스팅 환경에서 실행 시 실시간 시트 상태를 확인할 수 있습니다.');
+        return;
+      }
+
+      state.relaySettings.syncState = 'syncing';
+      state.relaySettings.lastStatusMessage = '구글 시트(Apps Script) 연결 상태 확인 중...';
+      renderLiveSheetStatus();
+
+      try {
+        const res = await fetch(url, {
+          method: 'GET',
+          redirect: 'follow'
+        });
+
+        if (!res.ok) {
+          state.relaySettings.syncState = 'error';
+          state.relaySettings.lastStatusMessage = `응답 코드 ${res.status} · Apps Script 배포 권한('모든 사용자')을 확인하세요.`;
+          setDiagnosticLog(false, `GET ${url} -> HTTP ${res.status}`);
+          persistState();
+          if (showNotice) showToast(`시트 응답 코드 ${res.status} · 배포 권한을 확인해 주세요.`);
+          return;
+        }
+
+        const rawText = await res.text();
+        let parsedJson = null;
+        try {
+          parsedJson = JSON.parse(rawText);
+        } catch (parseErr) {
+          parsedJson = null;
+        }
+
+        if (parsedJson && parsedJson.ok === true) {
+          const importedCount = Array.isArray(parsedJson.rows) ? applySheetRowsToState(parsedJson.rows, !showNotice) : 0;
+          state.relaySettings.syncState = 'synced';
+          state.relaySettings.lastSyncedAt = formatNowTime();
+          state.relaySettings.lastStatusMessage = `시트 연결 정상 (${parsedJson.sheetName || '연결됨'} · ${state.relaySettings.lastSyncedAt}${importedCount > 0 ? ` · 명단 ${importedCount}건 반영` : ''})`;
+          setDiagnosticLog(true, `GET 정상: 시트 행 ${Array.isArray(parsedJson.rows) ? parsedJson.rows.length : 0}건 수신`);
+          persistState();
+          if (showNotice) {
+            showToast(importedCount > 0
+              ? `구글 시트 연결 및 명단 ${importedCount}건을 화면에 불러왔습니다.`
+              : '연동된 구글 시트와 정상 연결되었습니다.');
+          }
+        } else if (parsedJson && parsedJson.ok === false) {
+          state.relaySettings.syncState = 'error';
+          state.relaySettings.lastStatusMessage = `스크립트 오류: ${parsedJson.error || 'doGet 확인 필요'}`;
+          setDiagnosticLog(false, `GET 스크립트 오류: ${rawText.slice(0, 500)}`);
+          persistState();
+          if (showNotice) showToast('Apps Script 응답에 오류가 있습니다. doGet 코드를 확인해 주세요.');
+        } else {
+          state.relaySettings.syncState = 'synced';
+          state.relaySettings.lastSyncedAt = formatNowTime();
+          state.relaySettings.lastStatusMessage = `웹 앱 응답 확인됨 (${state.relaySettings.lastSyncedAt})`;
+          setDiagnosticLog(true, `GET 응답(비JSON): ${rawText.slice(0, 300)}`);
+          persistState();
+          if (showNotice) showToast('Apps Script 웹 앱 연결을 확인했습니다.');
+        }
+      } catch (err) {
+        try {
+          await fetch(url, { method: 'GET', mode: 'no-cors' });
+          state.relaySettings.syncState = 'error';
+          state.relaySettings.lastStatusMessage = '엔드포인트 도달됨 · CORS/배포 권한(모든 사용자) 또는 doGet 반환값을 확인하세요.';
+          setDiagnosticLog(false, `GET 본문 읽기 실패(CORS/권한 가능): ${String(err)}`);
+          persistState();
+          if (showNotice) showToast('웹 앱 주소는 도달했으나 상세 응답 확인이 필요합니다. 배포 권한을 확인해 주세요.');
+        } catch (netErr) {
+          state.relaySettings.syncState = 'error';
+          state.relaySettings.lastStatusMessage = '시트 상태 조회에 실패했습니다. URL(/exec)과 네트워크·배포 권한을 확인하세요.';
+          setDiagnosticLog(false, `GET 네트워크/요청 실패: ${String(netErr)}`);
+          persistState();
+          if (showNotice) showToast('구글 시트 상태 확인 중 오류가 발생했습니다.');
+        }
+      }
+    }
+
+    function startStatusPolling() {
+      if (statusPollTimer) clearInterval(statusPollTimer);
+      statusPollTimer = setInterval(() => {
+        const url = (state.relaySettings.sheetUrl || '').trim();
+        if (url.startsWith('https://script.google.com/') && window.location.protocol !== 'file:') {
+          checkLiveSheetStatus(false);
+        }
+      }, 30000);
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toastBanner');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => {
+        el.classList.add('hidden');
+      }, 3000);
+    }
+
+    function calcNeisBytes(text) {
+      let bytes = 0;
+      for (const ch of (text || '')) {
+        bytes += ch.charCodeAt(0) <= 0x7f ? 1 : 2;
+      }
+      return bytes;
+    }
+
+    function getClassProgressMeta(slot, classKey) {
+      const students = slot.classes[classKey]?.students || [];
+      const total = students.length;
+      if (total === 0) {
+        return { stateType: 'empty', label: '대기', done: 0, total: 0, hasOpenStudent: false };
+      }
+      const done = students.filter(s => Boolean(s.completed)).length;
+      const hasOpenStudent = students.some(s => !s.completed);
+      if (done === total) {
+        return { stateType: 'done', label: '진행완료', done: done, total: total, hasOpenStudent: false };
+      }
+      return { stateType: 'progress', label: `진행중(${done}/${total})`, done: done, total: total, hasOpenStudent: hasOpenStudent };
+    }
+
+    function createAssessmentSlot() {
+      const idx = state.slots.length + 1;
+      const newSlot = createSlot('slot-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6), {
+        subject: '',
+        title: `새 평가 칸 ${idx}`,
+        activityType: '프로젝트',
+        standards: '',
+        description: '',
+        criteria: [
+          {
+            id: 'crit-' + Date.now(),
+            name: '평가 요소 1',
+            levels: { '매우우수': '', '우수': '', '보통': '' }
+          }
+        ]
+      });
+      state.slots.push(newSlot);
+      state.activeSlotId = newSlot.id;
+      state.viewMode = 'detail';
+      persistState();
+      const urlParams = new URLSearchParams(window.location.search);
+    const paramSlotId = urlParams.get('slot');
+    if (paramSlotId && state.slots.some(s => s.id === paramSlotId)) {
+      state.activeSlotId = paramSlotId;
+    }
+    state.viewMode = 'detail';
+    persistState();
+    renderAll();
+      showToast(`"${newSlot.rubric.title}" 평가 칸을 만들고 입장했습니다.`);
+    }
+
+    function enterAssessmentSlot(slotId) {
+      if (!state.slots.some(s => s.id === slotId)) return;
+      state.activeSlotId = slotId;
+      state.viewMode = 'detail';
+      persistState();
+      renderAll();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function deleteAssessmentSlot(slotId) {
+      if (state.slots.length <= 1) {
+        showToast('최소 1개의 평가 칸은 유지해야 합니다.');
+        return;
+      }
+      const target = state.slots.find(s => s.id === slotId);
+      if (!confirm(`"${target?.rubric?.title || '평가 칸'}"과 그 안의 반별 자료·문구를 삭제할까요?`)) return;
+      state.slots = state.slots.filter(s => s.id !== slotId);
+      if (state.activeSlotId === slotId) {
+        state.activeSlotId = state.slots[0].id;
+      }
+      persistState();
+      renderAll();
+      showToast('평가 칸을 삭제했습니다.');
+    }
+
+    function goBackToMainHub() {
+      state.viewMode = "hub";
+      persistState();
+      window.location.href = "./project_saenggibu_main.html";
+    }
+
+    function returnToSlotHub() {
+      state.viewMode = 'hub';
+      persistState();
+      renderAll();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function toggleSectionCollapse(secKey) {
+      if (!state.collapsedSections) state.collapsedSections = createDefaultCollapsedSections();
+      state.collapsedSections[secKey] = !state.collapsedSections[secKey];
+      persistState();
+      applySectionCollapseUi();
+    }
+
+    function applySectionCollapseUi() {
+      const map = state.collapsedSections || createDefaultCollapsedSections();
+      Object.keys(createDefaultCollapsedSections()).forEach(key => {
+        const isCollapsed = Boolean(map[key]);
+        const bodyEl = document.getElementById(`collapseBody_${key}`);
+        const btnEl = document.getElementById(`toggleBtn_${key}`);
+        if (bodyEl) {
+          bodyEl.classList.toggle('hidden', isCollapsed);
+        }
+        if (btnEl) {
+          if (key === 'relay') {
+            btnEl.textContent = isCollapsed ? '연동 설정' : '설정 닫기';
+          } else {
+            btnEl.textContent = isCollapsed ? '펼치기' : '접기';
+          }
+        }
+      });
+    }
+
+    function renderAll() {
+      syncTeacherEditUi();
+      renderRelaySettings();
+      renderDiagnosticLog();
+      updateActiveSlotHeading();
+      renderLiveSheetStatus();
+      renderSlotHub();
+
+      const hubEl = document.getElementById('slotHubSection');
+      const detailEl = document.getElementById('slotDetailSection');
+
+      if (state.viewMode === 'detail') {
+        hubEl.classList.add('hidden');
+        detailEl.classList.remove('hidden');
+        renderRubricForm();
+        renderClassStatusTabs();
+        renderUploadGateState();
+        renderStudentList();
+      } else {
+        hubEl.classList.remove('hidden');
+        detailEl.classList.add('hidden');
+      }
+      applySectionCollapseUi();
+    }
+
+    function updateActiveSlotHeading() {
+      const isDetail = state.viewMode === 'detail';
+      const backBtn = document.getElementById('backToHubBtn');
+      const syncBtn = document.getElementById('sheetSyncSlotBtn');
+      const eyebrow = document.getElementById('unifiedBarEyebrow');
+      const totalRowsEl = document.getElementById('detailSlotTotalRows');
+      const headingEl = document.getElementById('activeSlotHeading');
+
+      if (backBtn) backBtn.classList.toggle('hidden', !isDetail);
+      if (syncBtn) syncBtn.classList.toggle('hidden', !isDetail);
+      if (totalRowsEl) totalRowsEl.classList.toggle('hidden', !isDetail);
+
+      if (!isDetail) {
+        if (eyebrow) eyebrow.textContent = '평가 칸 목록 · Google Apps Script 중계';
+        if (headingEl) headingEl.textContent = '평가 항목(칸) 관리';
+        return;
+      }
+
+      const slot = getActiveSlot();
+      const titleText = slot?.rubric?.title || '평가 칸';
+      const subjText = slot?.rubric?.subject ? ` (${slot.rubric.subject})` : '';
+      if (eyebrow) eyebrow.textContent = '평가 중계창 · Google Apps Script 중계';
+      if (headingEl) headingEl.textContent = `${titleText}${subjText}`;
+      if (totalRowsEl) {
+        const count = buildSlotAllClassesRows(slot).length;
+        totalRowsEl.textContent = `대상: ${count}건`;
+      }
+    }
+
+    function renderSlotHub() {
+      const grid = document.getElementById('slotCardsGrid');
+      grid.innerHTML = '';
+
+      state.slots.forEach(slot => {
+        let totalStudents = 0;
+        let totalDone = 0;
+        for (let c = 1; c <= 9; c++) {
+          const stus = slot.classes[String(c)]?.students || [];
+          totalStudents += stus.length;
+          totalDone += stus.filter(s => Boolean(s.completed)).length;
+        }
+
+        const card = document.createElement('div');
+        card.className = 'work-panel rounded-2xl p-4 flex flex-col justify-between gap-4';
+        card.innerHTML = `
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-bold px-2 py-0.5 rounded bg-[#252c37] text-[#a8b2c1] border border-[rgba(255,255,255,0.25)]">
+                ${escapeHtml(slot.rubric.subject || '영역 미지정')} · ${escapeHtml(slot.rubric.activityType || '활동')}
+              </span>
+              <span class="text-xs font-bold text-[#a8b2c1]">완료 ${totalDone}/${totalStudents}</span>
+            </div>
+            <h3 class="text-lg font-black text-[#f3f5f8]">${escapeHtml(slot.rubric.title || '제목 없는 평가 칸')}</h3>
+            <p class="text-xs text-[#a8b2c1] line-clamp-2 leading-relaxed">
+              ${escapeHtml(slot.rubric.description || slot.rubric.standards || '평가 기준과 수행 설명을 입력하고 작업하세요.')}
+            </p>
+          </div>
+
+          <div class="flex items-center justify-between gap-2 pt-2 border-t border-[rgba(255,255,255,0.2)]">
+            <button type="button" onclick="enterAssessmentSlot('${slot.id}')" class="btn-accent flex-1 py-2 rounded-xl text-xs font-black transition">
+              이 평가 칸 들어가기
+            </button>
+            <button type="button" onclick="deleteAssessmentSlot('${slot.id}')" class="btn-secondary-dark px-3 py-2 rounded-xl text-xs font-bold text-[#ff8a73] transition">
+              삭제
+            </button>
+          </div>
+        `;
+        grid.appendChild(card);
+      });
+    }
+
+    function renderRubricForm() {
+      const slot = getActiveSlot();
+      const r = slot.rubric;
+      document.getElementById('rubricSubject').value = r.subject || '';
+      document.getElementById('rubricTitle').value = r.title || '';
+      document.getElementById('rubricActivityType').value = r.activityType || '구술·발표';
+      document.getElementById('rubricStandards').value = r.standards || '';
+      document.getElementById('rubricDescription').value = r.description || '';
+
+      const container = document.getElementById('criteriaContainer');
+      container.innerHTML = '';
+
+      r.criteria.forEach((crit, idx) => {
+        const card = document.createElement('div');
+        card.className = 'work-panel rounded-xl p-4 space-y-3';
+        card.innerHTML = `
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex-1 min-w-[220px]">
+              <label class="block text-xs font-bold text-[#a8b2c1] mb-1">평가 요소 ${idx + 1}</label>
+              <input
+                type="text"
+                value="${escapeAttr(crit.name)}"
+                oninput="updateCriterionName('${crit.id}', this.value)"
+                placeholder="평가 요소명"
+                class="work-input editable-rubric-note w-full rounded-lg px-3 py-2 text-sm font-bold"
+              />
+            </div>
+            ${r.criteria.length > 1 ? `
+              <button type="button" onclick="removeCriterion('${crit.id}')" class="btn-secondary-dark px-3 py-2 rounded-lg text-xs font-bold text-[#ff8a73] transition">
+                요소 삭제
+              </button>
+            ` : ''}
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <div>
+              <label class="block text-xs font-bold text-[#a8b2c1] mb-1">매우우수 기준</label>
+              <textarea rows="2" oninput="updateCriterionLevel('${crit.id}', '매우우수', this.value)" class="work-input editable-rubric-note w-full rounded-lg p-2.5 text-xs leading-relaxed">${escapeHtml(crit.levels['매우우수'] || '')}</textarea>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-[#a8b2c1] mb-1">우수 기준</label>
+              <textarea rows="2" oninput="updateCriterionLevel('${crit.id}', '우수', this.value)" class="work-input editable-rubric-note w-full rounded-lg p-2.5 text-xs leading-relaxed">${escapeHtml(crit.levels['우수'] || '')}</textarea>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-[#a8b2c1] mb-1">보통 기준</label>
+              <textarea rows="2" oninput="updateCriterionLevel('${crit.id}', '보통', this.value)" class="work-input editable-rubric-note w-full rounded-lg p-2.5 text-xs leading-relaxed">${escapeHtml(crit.levels['보통'] || '')}</textarea>
+            </div>
+          </div>
+        `;
+        container.appendChild(card);
+      });
+    }
+
+    function syncRubricMeta() {
+      const slot = getActiveSlot();
+      slot.rubric.subject = document.getElementById('rubricSubject').value;
+      slot.rubric.title = document.getElementById('rubricTitle').value;
+      slot.rubric.activityType = document.getElementById('rubricActivityType').value;
+      slot.rubric.standards = document.getElementById('rubricStandards').value;
+      slot.rubric.description = document.getElementById('rubricDescription').value;
+      persistState();
+    }
+
+    function loadAiWorldPresetIntoActiveSlot() {
+      const slot = getActiveSlot();
+      slot.rubric = createAiWorldPreset();
+      persistState();
+      renderRubricForm();
+      renderStudentList();
+      showToast('「다. AI 세상 탐색하기」 예시 기준을 불러왔습니다.');
+    }
+
+    function addRubricCriterion() {
+      const slot = getActiveSlot();
+      slot.rubric.criteria.push({
+        id: 'crit-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+        name: '새 평가 요소',
+        levels: { '매우우수': '', '우수': '', '보통': '' }
+      });
+      persistState();
+      renderRubricForm();
+      renderStudentList();
+    }
+
+    function removeCriterion(id) {
+      const slot = getActiveSlot();
+      if (slot.rubric.criteria.length <= 1) return;
+      slot.rubric.criteria = slot.rubric.criteria.filter(c => c.id !== id);
+      persistState();
+      renderRubricForm();
+      renderStudentList();
+    }
+
+    function updateCriterionName(id, val) {
+      const slot = getActiveSlot();
+      const target = slot.rubric.criteria.find(c => c.id === id);
+      if (target) {
+        target.name = val;
+        persistState();
+        renderStudentList();
+      }
+    }
+
+    function updateCriterionLevel(id, level, val) {
+      const slot = getActiveSlot();
+      const target = slot.rubric.criteria.find(c => c.id === id);
+      if (target) {
+        target.levels[level] = val;
+        persistState();
+      }
+    }
+
+    function renderClassStatusTabs() {
+      const slot = getActiveSlot();
+      const tabsEl = document.getElementById('classStatusTabs');
+      tabsEl.innerHTML = '';
+
+      for (let c = 1; c <= 9; c++) {
+        const key = String(c);
+        const isSelected = slot.activeClass === key;
+        const prog = getClassProgressMeta(slot, key);
+
+        let badgeStyle = 'bg-[#252c37] text-[#a8b2c1] border-[rgba(255,255,255,0.25)]';
+        if (prog.stateType === 'done') {
+          badgeStyle = 'bg-[#1f4733] text-[#8ef0b8] border-[rgba(142,240,184,0.5)]';
+        } else if (prog.stateType === 'progress') {
+          badgeStyle = 'bg-[#4a251d] text-[#ffaa96] border-[rgba(255,170,150,0.55)]';
+        }
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.onclick = () => selectClass(key);
+        btn.className = isSelected
+          ? 'btn-accent rounded-xl p-2.5 text-left border-2 border-white transition flex flex-col justify-between gap-1'
+          : 'work-panel rounded-xl p-2.5 text-left hover:border-white transition flex flex-col justify-between gap-1';
+
+        btn.innerHTML = `
+          <div class="text-xs font-black">${c}반</div>
+          <span class="inline-block w-fit text-[11px] font-bold px-1.5 py-0.5 rounded border ${isSelected ? 'bg-[#111317] text-white border-white/60' : badgeStyle}">
+            ${prog.label}
+          </span>
+        `;
+        tabsEl.appendChild(btn);
+      }
+
+      document.getElementById('uploadTargetLabel').textContent = `${slot.activeClass}반`;
+      if (document.getElementById('rosterTargetLabel')) {
+        document.getElementById('rosterTargetLabel').textContent = `${slot.activeClass}반`;
+      }
+    }
+
+    function renderUploadGateState() {
+      const slot = getActiveSlot();
+      const list = getCurrentStudents();
+      const activePdfStudent = list.find(s => !s.completed && s.hasPdf);
+      const inputEl = document.getElementById('pdfFileInput');
+      const hintEl = document.getElementById('activeWorkStudentHint');
+      const statusEl = document.getElementById('pdfParseStatus');
+
+      if (!inputEl) return;
+
+      if (activePdfStudent) {
+        inputEl.disabled = true;
+        inputEl.classList.add('opacity-50', 'cursor-not-allowed');
+        const labelName = `${activePdfStudent.studentId || ''} ${activePdfStudent.name || activePdfStudent.sourceFile || '학생'}`.trim();
+        if (hintEl) {
+          hintEl.textContent = `현재 [${labelName}] 학생 PDF를 검토 중입니다. 아래 카드에서 완료 버튼을 누른 뒤 다음 학생 PDF를 업로드하세요.`;
+        }
+        if (statusEl && !statusEl.dataset.customBusy) {
+          statusEl.textContent = `현재 검토 중인 학생(${labelName})의 「완료」 버튼을 누르면 다음 학생 PDF 업로드가 열립니다.`;
+        }
+      } else {
+        inputEl.disabled = false;
+        inputEl.classList.remove('opacity-50', 'cursor-not-allowed');
+        if (hintEl) {
+          hintEl.textContent = `${slot.activeClass}반 명단에서 발표 메모를 적은 뒤, 발표가 끝난 학생의 PDF 1개를 순서대로 업로드하세요.`;
+        }
+        if (statusEl && !statusEl.dataset.customBusy) {
+          statusEl.textContent = `학생 1명의 PDF를 올리면 학번·이름 순으로 정렬하고, 미리 적어둔 발표 메모와 PDF 내용을 함께 반영해 생기부 문구를 작성합니다.`;
+        }
+      }
+    }
+
+    function selectClass(classKey) {
+      const slot = getActiveSlot();
+      slot.activeClass = classKey;
+      persistState();
+      renderClassStatusTabs();
+      renderUploadGateState();
+      renderStudentList();
+    }
+
+    function getCurrentStudents() {
+      const slot = getActiveSlot();
+      if (!slot.classes[slot.activeClass]) {
+        slot.classes[slot.activeClass] = { students: [] };
+      }
+      return slot.classes[slot.activeClass].students;
+    }
+
+    function extractStudentMeta(text, fileName, activeClass) {
+      const clean = (text || '').replace(/\s+/g, ' ').trim();
+
+      const sidMatch = clean.match(/([1-3](?:0[1-9]|1[0-9]|20)(?:0[1-9]|[1-4][0-9]))\s*([가-힣]{2,4})?/);
+      if (sidMatch) {
+        return {
+          studentId: sidMatch[1],
+          name: sidMatch[2] || ''
+        };
+      }
+
+      const numNameMatch = clean.match(/(?:^|\s)(\d{1,2})\s*번\s*([가-힣]{2,4})?/);
+      if (numNameMatch) {
+        const numPadded = String(numNameMatch[1]).padStart(2, '0');
+        return {
+          studentId: `${activeClass}${numPadded}`,
+          name: numNameMatch[2] || ''
+        };
+      }
+
+      const fileMatch = (fileName || '').match(/([1-3]\d{4})\s*_?\s*([가-힣]{2,4})?/);
+      if (fileMatch) {
+        return {
+          studentId: fileMatch[1],
+          name: fileMatch[2] || ''
+        };
+      }
+
+      return {
+        studentId: '',
+        name: ''
+      };
+    }
+
+    function sortStudentsList(list) {
+      list.sort((a, b) => {
+        const aHasId = Boolean(a.studentId);
+        const bHasId = Boolean(b.studentId);
+        if (aHasId && bHasId) {
+          const cmp = String(a.studentId).localeCompare(String(b.studentId), 'ko', { numeric: true });
+          if (cmp !== 0) return cmp;
+        } else if (aHasId !== bHasId) {
+          return aHasId ? -1 : 1;
+        }
+        const aName = a.name || 'ZZZZ';
+        const bName = b.name || 'ZZZZ';
+        return aName.localeCompare(bName, 'ko');
+      });
+    }
+
+    function sortCurrentClassStudents() {
+      const slot = getActiveSlot();
+      const list = getCurrentStudents();
+      sortStudentsList(list);
+      persistState();
+      renderStudentList();
+      showToast(`${slot.activeClass}반 명단을 학번·이름 순으로 정렬했습니다.`);
+    }
+
+    async function renderPdfPagesForMultimodal(pdf, maxPages = 8) {
+      const pageImages = [];
+      const pageTexts = [];
+      const limit = Math.min(pdf.numPages, maxPages);
+
+      for (let p = 1; p <= pdf.numPages; p++) {
+        const page = await pdf.getPage(p);
+        const textContent = await page.getTextContent();
+        const pageText = textContent.items.map(item => item.str).join(' ').replace(/\s+/g, ' ').trim();
+        if (pageText) {
+          pageTexts.push(`[${p}p] ${pageText}`);
+        }
+
+        if (p <= limit) {
+          const viewport = page.getViewport({ scale: 1.1 });
+          const targetWidth = 960;
+          const scale = viewport.width > targetWidth ? (1.1 * (targetWidth / viewport.width)) : 1.1;
+          const scaledViewport = page.getViewport({ scale });
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.round(scaledViewport.width);
+          canvas.height = Math.round(scaledViewport.height);
+          const ctx = canvas.getContext('2d');
+          await page.render({ canvasContext: ctx, viewport: scaledViewport }).promise;
+          const dataUrl = canvas.toDataURL('image/jpeg', 0.68);
+          const base64Data = dataUrl.split(',')[1] || '';
+          if (base64Data) {
+            pageImages.push({
+              page: p,
+              mimeType: 'image/jpeg',
+              base64: base64Data,
+              dataUrl: dataUrl
+            });
+          }
+        }
+      }
+
+      return {
+        pageTexts: pageTexts,
+        pageImages: pageImages
+      };
+    }
+
+    async function handleSinglePdfUpload(event) {
+      const files = Array.from(event.target.files || []);
+      if (files.length === 0) return;
+      const file = files[0];
+      event.target.value = '';
+
+      if (!window.pdfjsLib) {
+        showToast('PDF 리더기를 불러오지 못했습니다. 인터넷 연결을 확인하세요.');
+        return;
+      }
+
+      const slot = getActiveSlot();
+      const classKey = slot.activeClass;
+      const list = getCurrentStudents();
+
+      const activePdfStudent = list.find(s => !s.completed && s.hasPdf);
+      if (activePdfStudent) {
+        const activeLabel = `${activePdfStudent.studentId || ''} ${activePdfStudent.name || activePdfStudent.sourceFile || '학생'}`.trim();
+        showToast(`현재 [${activeLabel}] 학생의 완료 버튼을 누른 뒤 다음 학생 PDF를 업로드하세요.`);
+        renderUploadGateState();
+        return;
+      }
+
+      const statusEl = document.getElementById('pdfParseStatus');
+      statusEl.dataset.customBusy = '1';
+      statusEl.textContent = `"${file.name}" PDF를 읽고 페이지 이미지·텍스트를 준비하는 중입니다...`;
+
+      const defaultRatings = {};
+      slot.rubric.criteria.forEach(c => {
+        defaultRatings[c.id] = '우수';
+      });
+
+      try {
+        const arrayBuffer = await file.arrayBuffer();
+        const bytesCopy = arrayBuffer.slice(0);
+        const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+        const { pageTexts, pageImages } = await renderPdfPagesForMultimodal(pdf, 8);
+
+        let foundMeta = { studentId: '', name: '' };
+        for (const pt of pageTexts) {
+          const m = extractStudentMeta(pt, file.name, classKey);
+          if (!foundMeta.studentId && m.studentId) foundMeta.studentId = m.studentId;
+          if (!foundMeta.name && m.name) foundMeta.name = m.name;
+        }
+        if (!foundMeta.studentId || !foundMeta.name) {
+          const fm = extractStudentMeta('', file.name, classKey);
+          if (!foundMeta.studentId) foundMeta.studentId = fm.studentId;
+          if (!foundMeta.name) foundMeta.name = fm.name;
+        }
+
+        const matchedStudent = list.find(s =>
+          !s.completed &&
+          ((foundMeta.studentId && s.studentId && String(s.studentId).trim() === String(foundMeta.studentId).trim()) ||
+           (foundMeta.name && s.name && String(s.name).trim() === String(foundMeta.name).trim()))
+        );
+
+        let targetStudent = null;
+        if (matchedStudent) {
+          matchedStudent.studentId = foundMeta.studentId || matchedStudent.studentId;
+          matchedStudent.name = foundMeta.name || matchedStudent.name;
+          matchedStudent.presentationNote = matchedStudent.presentationNote || '';
+          matchedStudent.sourceFile = file.name;
+          matchedStudent.pageNo = pdf.numPages;
+          matchedStudent.extractedText = pageTexts.join(' / ');
+          matchedStudent.hasPdf = true;
+          matchedStudent.completed = false;
+          targetStudent = matchedStudent;
+        } else {
+          const stuId = 'stu-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7);
+          targetStudent = {
+            id: stuId,
+            classNo: classKey,
+            studentId: foundMeta.studentId,
+            name: foundMeta.name,
+            sourceFile: file.name,
+            pageNo: pdf.numPages,
+            extractedText: pageTexts.join(' / '),
+            presentationNote: '',
+            teacherRequest: '',
+            ratings: { ...defaultRatings },
+            finalText: '',
+            hasPdf: true,
+            completed: false
+          };
+          list.push(targetStudent);
+        }
+
+        pdfSessionStore.set(targetStudent.id, {
+          fileName: file.name,
+          pdfBytes: bytesCopy,
+          pageImages: pageImages
+        });
+
+        sortStudentsList(list);
+        persistState();
+        renderClassStatusTabs();
+        renderUploadGateState();
+        renderStudentList();
+
+        statusEl.textContent = `"${file.name}" 반영 및 정렬 완료 · 미리 적어둔 발표 메모와 PDF 내용을 바탕으로 제미나이가 문구를 작성 중입니다...`;
+        await generateStudentDraft(targetStudent.id, false, false, pageImages);
+        await openStudentPdfViewer(targetStudent.id);
+
+        delete statusEl.dataset.customBusy;
+        renderUploadGateState();
+      } catch (err) {
+        delete statusEl.dataset.customBusy;
+        renderUploadGateState();
+        setDiagnosticLog(false, `PDF 처리 오류: ${String(err)}`);
+        showToast(`"${file.name}" PDF 처리 중 오류가 발생했습니다.`);
+      }
+    }
+
+    function addManualStudent() {
+      const slot = getActiveSlot();
+      const list = getCurrentStudents();
+      const defaultRatings = {};
+      slot.rubric.criteria.forEach(c => {
+        defaultRatings[c.id] = '우수';
+      });
+      list.push({
+        id: 'stu-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+        classNo: slot.activeClass,
+        studentId: '',
+        name: '',
+        sourceFile: '수동 입력',
+        pageNo: 1,
+        extractedText: '',
+        presentationNote: '',
+        teacherRequest: '',
+        ratings: defaultRatings,
+        finalText: '',
+        hasPdf: false,
+        completed: false
+      });
+      persistState();
+      renderClassStatusTabs();
+      renderUploadGateState();
+      renderStudentList();
+    }
+
+    function parseRosterRowsToStudents(rows, classKey, defaultRatings) {
+      const imported = [];
+      let idColIdx = -1;
+      let nameColIdx = -1;
+
+      for (let rIdx = 0; rIdx < rows.length; rIdx++) {
+        const row = rows[rIdx];
+        if (!Array.isArray(row) || row.length === 0) continue;
+        const cells = row.map(v => String(v ?? '').trim());
+        if (!cells.some(Boolean)) continue;
+
+        if (idColIdx === -1 || nameColIdx === -1) {
+          let matchedHeader = false;
+          cells.forEach((cVal, cIdx) => {
+            if (idColIdx === -1 && /학번/.test(cVal)) {
+              idColIdx = cIdx;
+              matchedHeader = true;
+            }
+            if (nameColIdx === -1 && /^(이름|성명)$/.test(cVal)) {
+              nameColIdx = cIdx;
+              matchedHeader = true;
+            }
+          });
+          if (matchedHeader) {
+            continue;
+          }
+        }
+
+        let studentId = '';
+        let name = '';
+
+        if (idColIdx !== -1 && cells[idColIdx] !== undefined) {
+          const rawId = cells[idColIdx].replace(/\s+/g, '');
+          if (/^\d{1,2}$/.test(rawId)) {
+            studentId = `${classKey}${rawId.padStart(2, '0')}`;
+          } else {
+            studentId = rawId;
+          }
+        }
+
+        if (nameColIdx !== -1 && cells[nameColIdx] !== undefined) {
+          name = cells[nameColIdx];
+        }
+
+        if (!studentId && !name) {
+          for (let cIdx = 0; cIdx < cells.length; cIdx++) {
+            const cVal = cells[cIdx];
+            if (!cVal) continue;
+            if (!studentId && /^[1-3](?:0[1-9]|1[0-9]|20)(?:0[1-9]|[1-4][0-9])$/.test(cVal.replace(/\s+/g, ''))) {
+              studentId = cVal.replace(/\s+/g, '');
+            } else if (!studentId && /^\d{1,2}$/.test(cVal)) {
+              studentId = `${classKey}${cVal.padStart(2, '0')}`;
+            } else if (!name && /^[가-힣]{2,4}$/.test(cVal)) {
+              name = cVal;
+            }
+          }
+        }
+
+        if (!studentId && !name) continue;
+
+        imported.push({
+          id: 'stu-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7),
+          classNo: classKey,
+          studentId: studentId,
+          name: name,
+          sourceFile: '명단 등록 (PDF 대기)',
+          hasPdf: false,
+          pageNo: 0,
+          extractedText: '',
+          presentationNote: '',
+          teacherRequest: '',
+          ratings: { ...defaultRatings },
+          finalText: '',
+          completed: false
+        });
+      }
+      return imported;
+    }
+
+    async function handleRosterFileUpload(event) {
+      const files = Array.from(event.target.files || []);
+      if (files.length === 0) return;
+      const file = files[0];
+      event.target.value = '';
+
+      if (!window.XLSX) {
+        showToast('엑셀/CSV 파서 라이브러리를 불러오지 못했습니다.');
+        return;
+      }
+
+      const slot = getActiveSlot();
+      const classKey = slot.activeClass;
+      const statusEl = document.getElementById('rosterImportStatus');
+      const defaultRatings = {};
+      slot.rubric.criteria.forEach(c => {
+        defaultRatings[c.id] = '우수';
+      });
+
+      try {
+        const buffer = await file.arrayBuffer();
+        const workbook = XLSX.read(buffer, { type: 'array' });
+        const firstSheetName = workbook.SheetNames[0];
+        const worksheet = workbook.Sheets[firstSheetName];
+        const rows = XLSX.utils.sheet_to_json(worksheet, { header: 1, defval: '' });
+        const newStudents = parseRosterRowsToStudents(rows, classKey, defaultRatings);
+
+        if (newStudents.length === 0) {
+          showToast('파일에서 학번·이름 명단을 찾지 못했습니다.');
+          return;
+        }
+
+        const list = getCurrentStudents();
+        const existingKeys = new Set(list.map(s => `${s.studentId || ''}__${s.name || ''}`));
+        let added = 0;
+        newStudents.forEach(ns => {
+          const k = `${ns.studentId || ''}__${ns.name || ''}`;
+          if (!existingKeys.has(k)) {
+            list.push(ns);
+            existingKeys.add(k);
+            added++;
+          }
+        });
+
+        sortStudentsList(list);
+        persistState();
+        renderClassStatusTabs();
+        renderUploadGateState();
+        renderStudentList();
+
+        if (statusEl) {
+          statusEl.textContent = `"${file.name}"에서 ${classKey}반 명단 ${added}명 반영 완료 (총 ${list.length}명)`;
+        }
+        await autoSyncRosterToSheetSilent(slot);
+        showToast(`${classKey}반 명단 ${added}명을 불러오고 시트에 기록했습니다.`);
+      } catch (err) {
+        setDiagnosticLog(false, `명단 파일 읽기 오류: ${String(err)}`);
+        showToast('명단 파일을 읽는 중 오류가 발생했습니다.');
+      }
+    }
+
+    function clearCurrentClassStudents() {
+      const slot = getActiveSlot();
+      if (!confirm(`${slot.activeClass}반의 학생 산출물과 문구를 모두 지울까요?`)) return;
+      const list = getCurrentStudents();
+      list.forEach(s => pdfSessionStore.delete(s.id));
+      slot.classes[slot.activeClass] = { students: [] };
+      persistState();
+      renderClassStatusTabs();
+      renderUploadGateState();
+      renderStudentList();
+      showToast(`${slot.activeClass}반 목록을 비웠습니다.`);
+    }
+
+    function updateStudentField(stuId, field, value) {
+      const list = getCurrentStudents();
+      const stu = list.find(s => s.id === stuId);
+      if (!stu) return;
+      stu[field] = value;
+
+      if (field === 'studentId' || field === 'name') {
+        sortStudentsList(list);
+        persistState();
+        renderStudentList();
+      } else {
+        persistState();
+      }
+
+      if (field === 'finalText' && activeViewerStudentId === stuId) {
+        const lenEl = document.getElementById('viewerTextMetrics');
+        if (lenEl) {
+          lenEl.textContent = `${value.length}자 · 약 ${calcNeisBytes(value)} Byte`;
+        }
+      }
+    }
+
+    function updateStudentRating(stuId, critId, level) {
+      const stu = getCurrentStudents().find(s => s.id === stuId);
+      if (!stu) return;
+      if (!stu.ratings) stu.ratings = {};
+      stu.ratings[critId] = level;
+      persistState();
+    }
+
+    async function completeStudentReview(stuId, closeViewerAfter = false) {
+      const stu = getCurrentStudents().find(s => s.id === stuId);
+      if (!stu) return;
+      if (!(stu.finalText || '').trim()) {
+        showToast('생기부 문구를 확인하거나 생성한 뒤 완료를 눌러주세요.');
+        return;
+      }
+      stu.completed = true;
+      persistState();
+      if (closeViewerAfter && activeViewerStudentId === stuId) {
+        closePdfViewerModal();
+      }
+      renderClassStatusTabs();
+      renderUploadGateState();
+      renderStudentList();
+      showToast(`${stu.studentId || ''} ${stu.name || '학생'} 검토를 완료했습니다. 시트 덮어쓰기를 실행합니다.`);
+      await syncCurrentSlotAllClassesToSheet();
+    }
+
+    function reopenStudentReview(stuId) {
+      const stu = getCurrentStudents().find(s => s.id === stuId);
+      if (!stu) return;
+      stu.completed = false;
+      persistState();
+      renderClassStatusTabs();
+      renderUploadGateState();
+      renderStudentList();
+      showToast(`${stu.studentId || ''} ${stu.name || '학생'} 항목을 다시 검토 상태로 열었습니다.`);
+    }
+
+    function openDeleteConfirmModal(stuId) {
+      const stu = getCurrentStudents().find(s => s.id === stuId);
+      if (!stu) return;
+      pendingDeleteStudentId = stuId;
+      const label = `${stu.studentId || ''} ${stu.name || stu.sourceFile || '학생'}`.trim();
+      document.getElementById('deleteConfirmMessage').textContent =
+        `[${label}] 학생 항목과 작성된 생기부 문구를 삭제합니다. 정말 삭제하시겠습니까?`;
+      const actionBtn = document.getElementById('deleteConfirmActionBtn');
+      actionBtn.onclick = () => {
+        const targetId = pendingDeleteStudentId;
+        closeDeleteConfirmModal();
+        if (targetId) removeStudent(targetId);
+      };
+      document.getElementById('deleteConfirmModal').classList.remove('hidden');
+    }
+
+    function closeDeleteConfirmModal() {
+      pendingDeleteStudentId = null;
+      document.getElementById('deleteConfirmModal').classList.add('hidden');
+    }
+
+    function removeStudent(stuId) {
+      const slot = getActiveSlot();
+      pdfSessionStore.delete(stuId);
+      if (activeViewerStudentId === stuId) {
+        closePdfViewerModal();
+      }
+      slot.classes[slot.activeClass].students = getCurrentStudents().filter(s => s.id !== stuId);
+      persistState();
+      renderClassStatusTabs();
+      renderUploadGateState();
+      renderStudentList();
+      showToast('학생 항목을 삭제했습니다.');
+    }
+
+    function syncViewerMemoToCard(stuId, value) {
+      updateStudentField(stuId, 'presentationNote', value);
+      const cardEl = document.querySelector(`[data-student-card-id="${stuId}"]`);
+      if (cardEl) {
+        const cardMemoEl = cardEl.querySelector('textarea[data-field="presentationNote"]');
+        if (cardMemoEl && cardMemoEl.value !== value) {
+          cardMemoEl.value = value;
+        }
+      }
+    }
+
+    function syncViewerFinalTextToCard(stuId, value) {
+      updateStudentField(stuId, 'finalText', value);
+      const cardEl = document.querySelector(`[data-student-card-id="${stuId}"]`);
+      if (cardEl) {
+        const cardFinalEl = cardEl.querySelector('textarea[data-field="finalText"]');
+        if (cardFinalEl && cardFinalEl.value !== value) {
+          cardFinalEl.value = value;
+        }
+      }
+    }
+
+    function syncViewerRequestToCard(stuId, value) {
+      updateStudentField(stuId, 'teacherRequest', value);
+      const cardEl = document.querySelector(`[data-student-card-id="${stuId}"]`);
+      if (cardEl) {
+        const cardReqEl = cardEl.querySelector('textarea[data-field="teacherRequest"]');
+        if (cardReqEl && cardReqEl.value !== value) {
+          cardReqEl.value = value;
+        }
+      }
+    }
+
+    function renderPdfViewerHeaderActions(stu) {
+      const actionsEl = document.getElementById('pdfViewerHeaderActions');
+      if (!actionsEl || !stu) return;
+      const isDone = Boolean(stu.completed);
+      actionsEl.innerHTML = isDone
+        ? `
+          <span class="px-2.5 py-1 rounded-full text-xs font-black bg-[#1f4733] text-[#8ef0b8] border border-[rgba(142,240,184,0.5)]">완료됨</span>
+          <button type="button" onclick="reopenStudentReview('${stu.id}'); renderPdfViewerHeaderActions(getCurrentStudents().find(s => s.id === '${stu.id}'));" class="btn-secondary-dark px-3.5 py-1.5 rounded-lg text-xs font-bold">
+            완료 취소
+          </button>
+          <button type="button" onclick="closePdfViewerModal()" class="btn-secondary-dark px-3.5 py-1.5 rounded-lg text-xs font-bold">
+            닫기
+          </button>
+        `
+        : `
+          <button type="button" onclick="completeStudentReview('${stu.id}', true)" class="btn-accent px-4 py-1.5 rounded-lg text-xs font-black transition">
+            완료
+          </button>
+          <button type="button" onclick="closePdfViewerModal()" class="btn-secondary-dark px-3.5 py-1.5 rounded-lg text-xs font-bold">
+            닫기
+          </button>
+        `;
+    }
+
+    function renderPdfViewerSidePanel(stu) {
+      const sideEl = document.getElementById('pdfViewerSidePanel');
+      if (!sideEl || !stu) return;
+      const finalText = stu.finalText || '';
+      const charLen = finalText.length;
+      const byteLen = calcNeisBytes(finalText);
+      const memoText = stu.presentationNote || '';
+      const reqText = stu.teacherRequest || '';
+
+      sideEl.innerHTML = `
+        <div class="space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <label class="text-xs font-black text-[#f3f5f8]">현재 생기부 문구</label>
+            <span id="viewerTextMetrics" class="text-xs font-bold text-[#a8b2c1]">${charLen}자 · 약 ${byteLen} Byte</span>
+          </div>
+          <textarea
+            rows="7"
+            oninput="syncViewerFinalTextToCard('${stu.id}', this.value)"
+            class="work-input w-full rounded-xl p-3 text-sm leading-relaxed"
+          >${escapeHtml(finalText)}</textarea>
+        </div>
+
+        <div class="space-y-1.5 pt-2 border-t border-[rgba(255,255,255,0.2)]">
+          <label class="block text-xs font-black text-[#f3f5f8]">발표 메모 (현장 관찰·질의응답)</label>
+          <textarea
+            rows="3"
+            oninput="syncViewerMemoToCard('${stu.id}', this.value)"
+            placeholder="발표 중 기록한 메모가 함께 반영됩니다."
+            class="work-input w-full rounded-lg p-2.5 text-xs leading-relaxed"
+          >${escapeHtml(memoText)}</textarea>
+        </div>
+
+        <div class="space-y-2 pt-2 border-t border-[rgba(255,255,255,0.2)]">
+          <label class="block text-xs font-black text-[#f3f5f8]">교사 요청사항 (보충·수정 지시)</label>
+          <textarea
+            rows="5"
+            oninput="syncViewerRequestToCard('${stu.id}', this.value)"
+            placeholder="예: 더 간결하게 작성해봐. PDF 슬라이드 내용과 직업 연결을 자연스럽게 반영해줘."
+            class="work-input w-full rounded-lg p-3 text-xs leading-relaxed"
+          >${escapeHtml(reqText)}</textarea>
+          <button
+            type="button"
+            onclick="generateStudentDraft('${stu.id}', true)"
+            class="btn-accent w-full py-2.5 rounded-lg text-xs font-black transition"
+          >
+            요청사항 반영 재작성
+          </button>
+        </div>
+      `;
+    }
+
+    async function renderPagesFromBytesToViewer(pdfBytes, stuId, bodyEl) {
+      if (!window.pdfjsLib || !pdfBytes) return false;
+      const bufferCopy = pdfBytes.slice(0);
+      const pdf = await pdfjsLib.getDocument({ data: bufferCopy }).promise;
+      const rendered = await renderPdfPagesForMultimodal(pdf, 8);
+      pdfSessionStore.set(stuId, {
+        fileName: '',
+        pdfBytes: pdfBytes,
+        pageImages: rendered.pageImages
+      });
+      if (rendered.pageImages.length > 0) {
+        bodyEl.innerHTML = rendered.pageImages.map(img => `
+          <div class="work-panel rounded-xl p-3 space-y-2">
+            <div class="text-xs font-bold text-[#a8b2c1]">${img.page}쪽</div>
+            <img src="${img.dataUrl}" alt="${img.page}쪽 미리보기" class="w-full h-auto rounded-lg border border-[rgba(255,255,255,0.2)]" />
+          </div>
+        `).join('');
+        return true;
+      }
+      return false;
+    }
+
+    async function handleViewerReattachPdf(event, stuId) {
+      const files = Array.from(event.target.files || []);
+      if (files.length === 0) return;
+      const file = files[0];
+      event.target.value = '';
+      const stu = getCurrentStudents().find(s => s.id === stuId);
+      if (!stu) return;
+
+      const bodyEl = document.getElementById('pdfViewerBody');
+      bodyEl.innerHTML = '<p class="text-xs text-[#a8b2c1]">선택한 PDF 페이지를 렌더링하는 중입니다...</p>';
+
+      try {
+        const arrayBuffer = await file.arrayBuffer();
+        const bytesCopy = arrayBuffer.slice(0);
+        const ok = await renderPagesFromBytesToViewer(bytesCopy, stuId, bodyEl);
+        if (!ok) {
+          bodyEl.innerHTML = '<p class="text-xs text-[#ffaa96]">PDF 페이지를 렌더링하지 못했습니다.</p>';
+        }
+      } catch (err) {
+        bodyEl.innerHTML = `<p class="text-xs text-[#ffaa96]">PDF 불러오기 실패: ${escapeHtml(String(err))}</p>`;
+      }
+    }
+
+    async function openStudentPdfViewer(stuId) {
+      const stu = getCurrentStudents().find(s => s.id === stuId);
+      if (!stu) return;
+
+      activeViewerStudentId = stuId;
+      const modal = document.getElementById('pdfViewerModal');
+      const titleEl = document.getElementById('pdfViewerTitle');
+      const bodyEl = document.getElementById('pdfViewerBody');
+
+      const baseLabel = `${stu.studentId || ''} ${stu.name || ''}`.trim();
+      const filePart = stu.sourceFile ? ` · ${stu.sourceFile}` : '';
+      titleEl.textContent = (baseLabel || stu.sourceFile || '학생 파일') + (baseLabel && stu.sourceFile && !stu.sourceFile.includes(stu.name || '___') ? filePart : '');
+      bodyEl.innerHTML = '<p class="text-xs text-[#a8b2c1]">PDF 페이지를 불러오는 중입니다...</p>';
+      renderPdfViewerHeaderActions(stu);
+      renderPdfViewerSidePanel(stu);
+      modal.classList.remove('hidden');
+
+      const cached = pdfSessionStore.get(stuId);
+      if (cached && Array.isArray(cached.pageImages) && cached.pageImages.length > 0) {
+        bodyEl.innerHTML = cached.pageImages.map(img => `
+          <div class="work-panel rounded-xl p-3 space-y-2">
+            <div class="text-xs font-bold text-[#a8b2c1]">${img.page}쪽</div>
+            <img src="${img.dataUrl}" alt="${img.page}쪽 미리보기" class="w-full h-auto rounded-lg border border-[rgba(255,255,255,0.2)]" />
+          </div>
+        `).join('');
+        return;
+      }
+
+      if (cached && cached.pdfBytes) {
+        const ok = await renderPagesFromBytesToViewer(cached.pdfBytes, stuId, bodyEl);
+        if (ok) return;
+      }
+
+      bodyEl.innerHTML = `
+        <div class="work-panel rounded-xl p-4 space-y-3">
+          <div class="text-xs font-bold text-[#ffaa96]">페이지 새로고침으로 PDF 이미지 캐시가 비워졌습니다.</div>
+          <p class="text-xs text-[#a8b2c1] leading-relaxed">
+            원본 PDF 파일을 다시 한 번 선택하시면 여기 왼쪽 창에 페이지 슬라이드 이미지가 바로 표시됩니다.
+          </p>
+          <input
+            type="file"
+            accept=".pdf,application/pdf"
+            onchange="handleViewerReattachPdf(event, '${stu.id}')"
+            class="work-input w-full rounded-xl p-2 text-xs file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-black file:bg-[#c84b31] file:text-white"
+          />
+          <div class="pt-2 border-t border-[rgba(255,255,255,0.15)]">
+            <div class="text-[11px] font-bold text-[#a8b2c1] mb-1">저장된 텍스트 요약</div>
+            <p class="text-xs text-[#f3f5f8] whitespace-pre-wrap leading-relaxed">${escapeHtml(stu.extractedText || '저장된 텍스트 없음')}</p>
+          </div>
+        </div>
+      `;
+    }
+
+    function closePdfViewerModal() {
+      activeViewerStudentId = null;
+      document.getElementById('pdfViewerModal').classList.add('hidden');
+    }
+
+    function buildRuleBasedText(slot, stu, isRewrite) {
+      const r = slot.rubric;
+      const title = r.title || '프로젝트 활동';
+      const subject = r.subject || '교과';
+      const actType = r.activityType || '발표';
+      const who = stu.name ? `${stu.name} 학생은` : '해당 학생은';
+
+      const critParts = r.criteria.map(c => {
+        const lvl = (stu.ratings && stu.ratings[c.id]) || '우수';
+        const desc = c.levels[lvl] || c.name;
+        return `${c.name}(${lvl})에서 ${desc}`;
+      });
+
+      const pdfPart = (stu.extractedText || '').trim();
+      const reqPart = (stu.teacherRequest || '').trim();
+
+      let sentence = `${who} ${subject} '${title}' ${actType} 활동에 참여함. ${critParts.join('; ')}.`;
+      if (pdfPart) {
+        sentence += ` 산출물 핵심 내용인 '${pdfPart.slice(0, 70)}'을 바탕으로 발표함.`;
+      }
+      if (reqPart) {
+        sentence += ` 교사 보충 요청(${reqPart})을 반영하여 탐구 내용과 시사점을 구체화함.`;
+      } else if (isRewrite) {
+        sentence += ` 활동 과정과 탐구 결과를 재정리하여 표현의 완성도를 높임.`;
+      }
+
+      return sentence.replace(/\s+/g, ' ').trim();
+    }
+
+    async function generateStudentDraft(stuId, isRewrite, silent = false, providedImages = null) {
+      const slot = getActiveSlot();
+      const stu = getCurrentStudents().find(s => s.id === stuId);
+      if (!stu) return;
+
+      const r = slot.rubric;
+      const criteriaLines = r.criteria.map(c => {
+        const lvl = (stu.ratings && stu.ratings[c.id]) || '우수';
+        const lvlDesc = c.levels[lvl] || '';
+        return `- ${c.name} [${lvl}]: ${lvlDesc}`;
+      }).join('
+');
+
+      const cached = pdfSessionStore.get(stuId);
+      const imagesToSend = Array.isArray(providedImages)
+        ? providedImages
+        : (Array.isArray(cached?.pageImages) ? cached.pageImages : []);
+
+      const prompt = [
+        '당신은 교사의 생활기록부 문구 작성을 돕는 보조 도구입니다.',
+        '첨부된 학생 PDF 페이지 이미지들과 추출된 텍스트, 평가 기준, 수행 설명, 평가 척도, 교사 요청사항, 발표 메모를 종합해 생기부 문구 1개만 작성하세요.',
+        '출력 문구 맨 앞에 [평가명] (활동유형): 같은 머리말이나 접두어를 절대 붙이지 말고, 곧바로 본문 문장으로 시작하세요.',
+        '슬라이드 속 그림·도표·이미지 시각 자료와 학생이 직접 작성한 글자를 참고하여 활동 내용과 탐구 깊이를 반영하세요.',
+        'PDF 슬라이드에 남아 있는 과제 양식·안내 문구(예: [인공지능 기술 활용 시 발생하는 윤리적 문제와 나만의 해결 방안], [디지털 사회에서 내 직업의 미래 모습], [참고 자료 출처], 안내용 * 설명문, 000000 같은 템플릿 placeholder)는 학생 작성 내용이 아니므로 문구에 반영하거나 인용하지 마세요.',
+        '과장된 표현을 피하고 간결한 서술식/개조식(-함, -임 등 통일된 어조)으로 작성하세요.',
+        isRewrite ? '특히 [교사 요청사항]에 적힌 보충·수정 지시를 우선적으로 반영하여 기존 문구를 다시 작성하세요.' : '',
+        `[과목/영역]: ${r.subject || ''}`,
+        `[평가/프로젝트명]: ${r.title || ''}`,
+        `[활동 유형]: ${r.activityType || ''}`,
+        `[성취기준]: ${r.standards || ''}`,
+        `[수행평가 설명]: ${r.description || ''}`,
+        `[학생]: ${slot.activeClass}반 ${stu.studentId || ''} ${stu.name || ''}`,
+        `[평가 척도]:
+${criteriaLines}`,
+        `[PDF 추출 텍스트]: ${stu.extractedText || '(없음)'}`,
+        `[학생 발표 메모]: ${stu.presentationNote || '(없음)'}`,
+        `[교사 요청사항]: ${stu.teacherRequest || '(없음)'}`,
+        isRewrite && stu.finalText ? `[기존 문구]: ${stu.finalText}` : ''
+      ].filter(Boolean).join('
+');
+
+      const sheetUrl = (state.relaySettings.sheetUrl || '').trim();
+      const model = state.relaySettings.model || 'gemini-3.5-flash-lite';
+
+      if (!silent) showToast(isRewrite ? '교사 요청사항과 PDF 내용을 반영해 재작성 중...' : '제미나이가 PDF 전체 내용을 읽고 문구 생성 중...');
+
+      try {
+        let generated = '';
+        let geminiSucceeded = false;
+
+        if (!sheetUrl || !sheetUrl.startsWith('https://script.google.com/')) {
+          state.relaySettings.syncState = 'error';
+          state.relaySettings.lastStatusMessage = 'Apps Script 웹 앱 URL(/exec)이 설정되지 않아 기준 초안으로 대체됨';
+          setDiagnosticLog(false, '상단 Google Apps Script 웹 앱 URL(/exec)이 비어 있어 Gemini 중계를 호출하지 못했습니다.');
+        } else if (window.location.protocol === 'file:') {
+          state.relaySettings.syncState = 'error';
+          state.relaySettings.lastStatusMessage = 'file:// 환경에서 CORS로 차단되어 기준 초안으로 대체됨';
+          setDiagnosticLog(false, 'POST 차단: file:// 환경에서는 브라우저 CORS 정책으로 Apps Script 호출이 막힙니다.');
+        } else {
+          state.relaySettings.syncState = 'syncing';
+          state.relaySettings.lastStatusMessage = 'Apps Script Gemini 멀티모달 중계 호출 중...';
+          renderLiveSheetStatus();
+
+          const res = await fetch(sheetUrl, {
+            method: 'POST',
+            redirect: 'follow',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({
+              action: 'generate_saenggibu_text',
+              model: model,
+              prompt: prompt,
+              images: imagesToSend.map(img => ({
+                mimeType: img.mimeType || 'image/jpeg',
+                base64: img.base64
+              })),
+              student: {
+                classNo: slot.activeClass,
+                studentId: stu.studentId || '',
+                name: stu.name || '',
+                presentationNote: stu.presentationNote || '',
+                teacherRequest: stu.teacherRequest || ''
+              }
+            })
+          });
+
+          const rawText = await res.text();
+          if (!res.ok) {
+            state.relaySettings.syncState = 'error';
+            state.relaySettings.lastStatusMessage = `Apps Script HTTP ${res.status} 오류로 기준 초안 대체`;
+            setDiagnosticLog(false, `POST HTTP ${res.status}: ${rawText.slice(0, 500)}`);
+          } else {
+            let data = null;
+            try {
+              data = JSON.parse(rawText);
+            } catch (parseErr) {
+              data = null;
+            }
+
+            if (!data) {
+              state.relaySettings.syncState = 'error';
+              state.relaySettings.lastStatusMessage = 'Apps Script 응답이 JSON이 아니어서 기준 초안 대체';
+              setDiagnosticLog(false, `POST 응답 JSON 파싱 실패: ${rawText.slice(0, 500)}`);
+            } else if (data.ok === false) {
+              state.relaySettings.syncState = 'error';
+              state.relaySettings.lastStatusMessage = `Gemini 중계 오류: ${data.error || '응답 실패'}`;
+              setDiagnosticLog(false, `Gemini 중계 오류(ok:false): ${data.error || rawText.slice(0, 500)}`);
+            } else {
+              generated = data?.text || data?.draft || data?.result || '';
+              if (generated) {
+                const rawFirstDraft = generated.replace(/^[`]{3}[\w]*\n?|[`]{3}$/g, '').trim();
+                if (!silent) {
+                  showToast(isRewrite ? '재작성 초안의 균형과 문맥을 자동 재검토 중...' : '초안의 전체 균형과 문맥을 자동 재검토 중...');
+                  state.relaySettings.lastStatusMessage = '초안 생성 완료 · 전체 균형 및 매끄러움 자동 재검토 중...';
+                  renderLiveSheetStatus();
+                }
+                const reviewPrompt = [
+                  '당신은 교사의 생활기록부 문구를 최종 검수하는 편집자입니다.',
+                  '방금 작성된 [1차 생기부 문구]를 [과목/영역], [평가/프로젝트명], [활동 유형], [평가 척도], [학생 발표 메모], [교사 요청사항]과 대조하여 전체적으로 내용이 균형 있게 담겼는지, 문장 연결과 어조(-함, -임 등)가 매끄러운지 검토한 뒤 최종 생기부 문구 1개만 출력하세요.',
+                  '출력 문구 맨 앞에 [평가명] (활동유형): 같은 머리말이나 접두어를 절대 붙이지 말고, 곧바로 본문 문장으로 시작하세요.',
+                  '과제 양식·안내 문구(예: [인공지능 기술 활용 시 발생하는 윤리적 문제와 나만의 해결 방안], [디지털 사회에서 내 직업의 미래 모습], [참고 자료 출처], 안내용 * 설명문, 000000 등)나 불필요한 설명·머리말·불릿 없이 최종 문구 본문만 출력하세요.',
+                  `[과목/영역]: ${r.subject || ''}`,
+                  `[평가/프로젝트명]: ${r.title || ''}`,
+                  `[활동 유형]: ${r.activityType || ''}`,
+                  `[학생]: ${slot.activeClass}반 ${stu.studentId || ''} ${stu.name || ''}`,
+                  `[평가 척도]:
+${criteriaLines}`,
+                  `[학생 발표 메모]: ${stu.presentationNote || '(없음)'}`,
+                  `[교사 요청사항]: ${stu.teacherRequest || '(없음)'}`,
+                  `[1차 생기부 문구]: ${rawFirstDraft}`
+                ].join('
+');
+
+                try {
+                  const revRes = await fetch(sheetUrl, {
+                    method: 'POST',
+                    redirect: 'follow',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify({
+                      action: 'generate_saenggibu_text',
+                      model: model,
+                      prompt: reviewPrompt,
+                      images: [],
+                      student: {
+                        classNo: slot.activeClass,
+                        studentId: stu.studentId || '',
+                        name: stu.name || '',
+                        presentationNote: stu.presentationNote || '',
+                        teacherRequest: stu.teacherRequest || ''
+                      }
+                    })
+                  });
+                  const revRaw = await revRes.text();
+                  if (revRes.ok) {
+                    let revData = null;
+                    try { revData = JSON.parse(revRaw); } catch (e) { revData = null; }
+                    const polished = (revData?.text || revData?.draft || revData?.result || '').replace(/^[`]{3}[\w]*\n?|[`]{3}$/g, '').trim();
+                    if (polished && revData?.ok !== false) {
+                      generated = polished;
+                    } else {
+                      generated = rawFirstDraft;
+                    }
+                  } else {
+                    generated = rawFirstDraft;
+                  }
+                } catch (revErr) {
+                  generated = rawFirstDraft;
+                }
+
+                geminiSucceeded = true;
+                state.relaySettings.syncState = 'synced';
+                state.relaySettings.lastSyncedAt = formatNowTime();
+                state.relaySettings.lastStatusMessage = `Gemini 생성 및 균형 재검토 완료 (${state.relaySettings.lastSyncedAt})`;
+                setDiagnosticLog(true, `POST Gemini 생성 + 자동 재검토 완료 (이미지 ${imagesToSend.length}장 포함)`);
+              } else {
+                state.relaySettings.syncState = 'error';
+                state.relaySettings.lastStatusMessage = 'Gemini 응답 텍스트가 비어 기준 초안 대체';
+                setDiagnosticLog(false, `Gemini 응답 본문이 비어 있음: ${rawText.slice(0, 500)}`);
+              }
+            }
+          }
+        }
+
+        if (!generated) {
+          generated = buildRuleBasedText(slot, stu, isRewrite);
+        }
+
+        stu.finalText = generated.replace(/^[`]{3}[\w]*\n?|[`]{3}$/g, '').trim();
+        if (geminiSucceeded && stu.finalText) {
+          stu.teacherRequest = '';
+        }
+        persistState();
+        renderClassStatusTabs();
+        renderUploadGateState();
+        renderStudentList();
+        if (activeViewerStudentId === stuId) {
+          renderPdfViewerSidePanel(stu);
+        }
+        if (!silent) {
+          if (state.relaySettings.lastDiagnosticOk === true) {
+            showToast(isRewrite ? '요청사항과 PDF 내용을 반영해 재작성했습니다.' : '제미나이가 PDF 내용을 반영해 문구를 생성했습니다.');
+          } else {
+            showToast('제미나이 호출에 문제가 있어 상단 진단 로그에 원인을 기록했습니다.');
+          }
+        }
+      } catch (err) {
+        stu.finalText = buildRuleBasedText(slot, stu, isRewrite);
+        state.relaySettings.syncState = 'error';
+        state.relaySettings.lastStatusMessage = '중계 호출 예외 발생 · 상단 진단 로그 확인';
+        setDiagnosticLog(false, `POST 호출 예외: ${String(err)}`);
+        persistState();
+        renderClassStatusTabs();
+        renderUploadGateState();
+        renderStudentList();
+        if (activeViewerStudentId === stuId) {
+          renderPdfViewerSidePanel(stu);
+        }
+        if (!silent) showToast('중계 호출 중 오류가 발생해 상단 진단 로그에 사유를 남겼습니다.');
+      }
+    }
+
+    function renderStudentList() {
+      const slot = getActiveSlot();
+      const list = getCurrentStudents();
+      document.getElementById('studentListHeading').textContent = `${slot.activeClass}반 학생 목록 (${list.length}명)`;
+
+      const container = document.getElementById('studentListContainer');
+      container.innerHTML = '';
+
+      if (list.length === 0) {
+        container.innerHTML = `
+          <div class="work-card rounded-2xl p-8 text-center space-y-2">
+            <p class="text-base font-bold text-[#f3f5f8]">아직 ${slot.activeClass}반에 등록된 학생 PDF가 없습니다.</p>
+            <p class="text-xs text-[#a8b2c1]">2단계에서 학생 1명의 PDF 파일을 올리면 학번·이름 순으로 정렬하고 문구를 생성합니다.</p>
+          </div>
+        `;
+        return;
+      }
+
+      list.forEach((stu, idx) => {
+        const finalText = stu.finalText || '';
+        const charLen = finalText.length;
+        const byteLen = calcNeisBytes(finalText);
+        const isDone = Boolean(stu.completed);
+
+        const critSelectorsHtml = slot.rubric.criteria.map(c => {
+          const currentLvl = (stu.ratings && stu.ratings[c.id]) || '우수';
+          return `
+            <div class="flex items-center justify-between gap-2 bg-[#111317] border border-[rgba(255,255,255,0.25)] rounded-lg px-3 py-1.5">
+              <span class="text-xs font-bold text-[#f3f5f8] truncate">${escapeHtml(c.name || '평가 요소')}</span>
+              <select onchange="updateStudentRating('${stu.id}', '${c.id}', this.value)" class="work-input rounded px-2 py-1 text-xs font-bold">
+                <option value="매우우수" ${currentLvl === '매우우수' ? 'selected' : ''}>매우우수</option>
+                <option value="우수" ${currentLvl === '우수' ? 'selected' : ''}>우수</option>
+                <option value="보통" ${currentLvl === '보통' ? 'selected' : ''}>보통</option>
+              </select>
+            </div>
+          `;
+        }).join('');
+
+        const card = document.createElement('article');
+        card.setAttribute('data-student-card-id', stu.id);
+        card.className = `work-card rounded-2xl p-5 space-y-4 ${isDone ? 'opacity-90' : ''}`;
+        card.innerHTML = `
+          <div class="flex flex-wrap items-center justify-between gap-3 border-b border-[rgba(255,255,255,0.25)] pb-3">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="px-2.5 py-1 rounded-md text-xs font-black bg-[#252c37] text-[#f3f5f8] border border-[rgba(255,255,255,0.4)]">#${idx + 1}</span>
+              <input
+                type="text"
+                value="${escapeAttr(stu.studentId || '')}"
+                oninput="updateStudentField('${stu.id}', 'studentId', this.value)"
+                placeholder="학번"
+                class="work-input rounded-lg px-2.5 py-1.5 text-xs font-bold w-28"
+              />
+              <input
+                type="text"
+                value="${escapeAttr(stu.name || '')}"
+                oninput="updateStudentField('${stu.id}', 'name', this.value)"
+                placeholder="이름"
+                class="work-input rounded-lg px-2.5 py-1.5 text-xs font-bold w-24"
+              />
+              <span class="text-xs text-[#a8b2c1]">${stu.hasPdf ? `${escapeHtml(stu.sourceFile || '')} · 총 ${stu.pageNo || 1}쪽` : '발표 메모 대기 (PDF 미업로드)'}</span>
+              ${isDone
+                ? `<span class="px-2.5 py-0.5 rounded-full text-xs font-black bg-[#1f4733] text-[#8ef0b8] border border-[rgba(142,240,184,0.5)]">완료됨</span>`
+                : (stu.hasPdf
+                    ? `<span class="px-2.5 py-0.5 rounded-full text-xs font-black bg-[#4a251d] text-[#ffaa96] border border-[rgba(255,170,150,0.55)]">검토 중</span>`
+                    : `<span class="px-2.5 py-0.5 rounded-full text-xs font-black bg-[#252c37] text-[#a8b2c1] border border-[rgba(255,255,255,0.3)]">메모 대기</span>`
+                  )
+              }
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" onclick="openStudentPdfViewer('${stu.id}')" class="btn-secondary-dark px-3.5 py-1.5 rounded-lg text-xs font-bold transition ${stu.hasPdf ? '' : 'opacity-50'}">
+                검토하기
+              </button>
+              ${isDone
+                ? `<button type="button" onclick="reopenStudentReview('${stu.id}')" class="btn-secondary-dark px-3.5 py-1.5 rounded-lg text-xs font-bold transition">완료 취소</button>`
+                : `<button type="button" onclick="completeStudentReview('${stu.id}')" class="btn-accent px-4 py-1.5 rounded-lg text-xs font-black transition">완료</button>`
+              }
+              <button type="button" onclick="openDeleteConfirmModal('${stu.id}')" class="btn-secondary-dark px-2.5 py-1.5 rounded-lg text-xs font-bold text-[#ff8a73] transition">
+                삭제
+              </button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
+            <!-- 좌측(4칸): PDF 추출 내용 & 평가 척도 -->
+            <div class="xl:col-span-4 space-y-3">
+              <div>
+                <label class="block text-xs font-bold text-[#a8b2c1] mb-1">캔바 PDF 추출 텍스트 (제미나이에 이미지와 함께 전달됨)</label>
+                <textarea rows="3" oninput="updateStudentField('${stu.id}', 'extractedText', this.value)" class="work-input w-full rounded-xl p-2.5 text-xs leading-relaxed">${escapeHtml(stu.extractedText || '')}</textarea>
+              </div>
+              <div class="grid grid-cols-1 gap-2">
+                ${critSelectorsHtml}
+              </div>
+            </div>
+
+            <!-- 중앙(3칸): 학생 발표 메모 -->
+            <div class="xl:col-span-3 work-panel rounded-xl p-3.5 space-y-2">
+              <label class="block text-xs font-black text-[#f3f5f8]">발표 메모 (현장 관찰·질의응답)</label>
+              <textarea
+                rows="7"
+                data-field="presentationNote"
+                oninput="updateStudentField('${stu.id}', 'presentationNote', this.value)"
+                placeholder="발표를 들으면서 핵심 설명, 태도, 보충 답변 등을 메모하세요."
+                class="work-input w-full rounded-lg p-2.5 text-xs leading-relaxed"
+              >${escapeHtml(stu.presentationNote || '')}</textarea>
+            </div>
+
+            <!-- 우측 중앙(2칸): 생성된 생기부 문구 -->
+            <div class="xl:col-span-2 space-y-1.5">
+              <div class="flex flex-col gap-0.5">
+                <label class="text-xs font-bold text-[#f3f5f8]">생기부 문구</label>
+                <span class="text-[11px] font-bold text-[#a8b2c1]">${charLen}자 · 약 ${byteLen} Byte</span>
+              </div>
+              <textarea rows="7" data-field="finalText" oninput="updateStudentField('${stu.id}', 'finalText', this.value)" placeholder="PDF 업로드 시 자동 생성됩니다." class="work-input w-full rounded-xl p-2.5 text-xs leading-relaxed">${escapeHtml(finalText)}</textarea>
+            </div>
+
+            <!-- 최우측(3칸): 교사 요청사항 입력 & 재작성 버튼 -->
+            <div class="xl:col-span-3 work-panel rounded-xl p-3.5 space-y-2.5">
+              <label class="block text-xs font-black text-[#f3f5f8]">교사 요청사항 (보충·수정 지시)</label>
+              <textarea
+                rows="4"
+                data-field="teacherRequest"
+                oninput="updateStudentField('${stu.id}', 'teacherRequest', this.value)"
+                placeholder="예: 캔바 이미지에 나온 윤리 사례 보충, 직업 변화 연결 강조, 더 간결하게"
+                class="work-input w-full rounded-lg p-2.5 text-xs leading-relaxed"
+              >${escapeHtml(stu.teacherRequest || '')}</textarea>
+              <button
+                type="button"
+                onclick="generateStudentDraft('${stu.id}', true)"
+                class="btn-accent w-full py-2 rounded-lg text-xs font-black transition"
+              >
+                요청사항 반영 재작성
+              </button>
+            </div>
+          </div>
+        `;
+        container.appendChild(card);
+      });
+    }
+
+    function applySheetRowsToState(sheetRows, silent = true) {
+      if (!Array.isArray(sheetRows) || sheetRows.length === 0) return 0;
+      const slot = getActiveSlot();
+      const defaultRatings = {};
+      slot.rubric.criteria.forEach(c => {
+        defaultRatings[c.id] = '우수';
+      });
+
+      let applied = 0;
+      const touchedClasses = new Set();
+
+      sheetRows.forEach(row => {
+        if (!row || typeof row !== 'object') return;
+        const evalTitle = String(row['평가명'] ?? '').trim();
+        const rawClass = String(row['반'] ?? '').trim();
+        const classMatch = rawClass.match(/([1-9])/);
+        const classKey = classMatch ? classMatch[1] : (slot.activeClass || '1');
+        const studentId = String(row['학번'] ?? '').trim();
+        const name = String(row['이름'] ?? '').trim();
+        const speechNote = String(row['발표메모'] ?? '').trim();
+        const finalText = String(row['생기부문구'] ?? '').trim();
+        const savedFlag = String(row['저장'] ?? '').trim();
+        const isSavedRow = savedFlag === '저장됨' || Boolean(finalText);
+
+        if (!studentId && !name && !finalText && !speechNote) return;
+        if (evalTitle && (!slot.rubric.title || slot.rubric.title === '다. AI 세상 탐색하기' || slot.rubric.title.startsWith('새 평가 칸'))) {
+          slot.rubric.title = evalTitle;
+        }
+
+        if (!slot.classes[classKey]) {
+          slot.classes[classKey] = { students: [] };
+        }
+        const list = slot.classes[classKey].students;
+        touchedClasses.add(classKey);
+
+        let existing = list.find(s =>
+          (studentId && s.studentId && String(s.studentId).trim() === studentId) ||
+          (!studentId && name && s.name && String(s.name).trim() === name)
+        );
+
+        if (existing) {
+          if (studentId) existing.studentId = studentId;
+          if (name) existing.name = name;
+          if (speechNote && existing.presentationNote !== speechNote) {
+            existing.presentationNote = speechNote;
+          }
+          if (finalText) {
+            existing.finalText = finalText;
+            existing.completed = true;
+          } else if (isSavedRow) {
+            existing.completed = true;
+          }
+        } else {
+          list.push({
+            id: 'stu-sheet-' + classKey + '-' + (studentId || name || applied) + '-' + Math.random().toString(36).slice(2, 6),
+            classNo: classKey,
+            studentId: studentId,
+            name: name,
+            sourceFile: '구글 시트 동기화',
+            hasPdf: false,
+            pageNo: 0,
+            extractedText: '',
+            presentationNote: speechNote,
+            teacherRequest: '',
+            ratings: { ...defaultRatings },
+            finalText: finalText,
+            completed: isSavedRow
+          });
+        }
+        applied++;
+      });
+
+      touchedClasses.forEach(cKey => {
+        sortStudentsList(slot.classes[cKey].students);
+      });
+
+      if (applied > 0) {
+        persistState();
+        if (!silent && state.viewMode === 'detail') {
+          renderClassStatusTabs();
+          renderUploadGateState();
+          renderStudentList();
+        }
+      }
+      return applied;
+    }
+
+    async function autoSyncRosterToSheetSilent(slot) {
+      const url = (state.relaySettings.sheetUrl || '').trim();
+      if (!url || !url.startsWith('https://script.google.com/')) return;
+      if (window.location.protocol === 'file:') return;
+
+      const rows = buildSlotAllClassesRows(slot);
+      if (rows.length === 0) return;
+
+      try {
+        await fetch(url, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'sync_slot_all_classes',
+            slotId: slot.id,
+            rubricTitle: slot.rubric.title || '',
+            subject: slot.rubric.subject || '',
+            rows: rows
+          })
+        });
+        state.relaySettings.syncState = 'synced';
+        state.relaySettings.lastSyncedAt = formatNowTime();
+        state.relaySettings.lastStatusMessage = `명단 업로드 자동 기록 완료 (${rows.length}건 · ${state.relaySettings.lastSyncedAt})`;
+        setDiagnosticLog(true, `명단 업로드 자동 시트 기록 완료 (${rows.length}건)`);
+        persistState();
+      } catch (err) {
+        setDiagnosticLog(false, `명단 자동 시트 기록 실패: ${String(err)}`);
+      }
+    }
+
+    function renderRelaySettings() {
+      document.getElementById('geminiModelSelect').value = state.relaySettings.model || 'gemini-3.5-flash-lite';
+      document.getElementById('sheetWebhookInput').value = state.relaySettings.sheetUrl || '';
+    }
+
+    function handleSheetUrlInput() {
+      state.relaySettings.sheetUrl = document.getElementById('sheetWebhookInput').value.trim();
+      state.relaySettings.syncState = 'idle';
+      state.relaySettings.lastStatusMessage = '';
+      persistState();
+    }
+
+    function saveRelaySettings() {
+      state.relaySettings.model = document.getElementById('geminiModelSelect').value;
+      state.relaySettings.sheetUrl = document.getElementById('sheetWebhookInput').value.trim();
+      persistState();
+    }
+
+    function buildSlotAllClassesRows(slot) {
+      const rows = [];
+      for (let c = 1; c <= 9; c++) {
+        const cKey = String(c);
+        const students = slot.classes[cKey]?.students || [];
+        students.forEach((stu, idx) => {
+          const ratingStr = slot.rubric.criteria
+            .map(cr => `${cr.name}:${(stu.ratings && stu.ratings[cr.id]) || '우수'}`)
+            .join(' | ');
+          const hasDraft = Boolean((stu.finalText || '').trim());
+          rows.push({
+            평가명: slot.rubric.title || '',
+            과목: slot.rubric.subject || '',
+            반: `${c}반`,
+            연번: idx + 1,
+            학번: stu.studentId || '',
+            이름: stu.name || '',
+            평가척도: ratingStr,
+            교사요청사항: stu.teacherRequest || '',
+            발표메모: stu.presentationNote || '',
+            생기부문구: stu.finalText || '',
+            글자수: (stu.finalText || '').length,
+            바이트: calcNeisBytes(stu.finalText || ''),
+            저장: (stu.completed || hasDraft) ? '저장됨' : '미저장'
+          });
+        });
+      }
+      return rows;
+    }
+
+    async function syncCurrentSlotAllClassesToSheet() {
+      const slot = getActiveSlot();
+      const url = (state.relaySettings.sheetUrl || '').trim();
+      if (!url) {
+        showToast('상단에 Google Apps Script 웹 앱 URL을 먼저 입력하세요.');
+        return;
+      }
+      if (!url.startsWith('https://script.google.com/')) {
+        showToast('올바른 https://script.google.com/.../exec 주소를 입력하세요.');
+        return;
+      }
+      if (window.location.protocol === 'file:') {
+        showToast('file:// 환경에서는 브라우저 CORS 정책으로 전송이 막힐 수 있습니다. 로컬 서버나 웹 호스팅에서 실행하세요.');
+      }
+
+      const rows = buildSlotAllClassesRows(slot);
+      if (rows.length === 0) {
+        showToast('이 평가 칸에 전송할 학생 데이터가 없습니다.');
+        return;
+      }
+
+      state.relaySettings.syncState = 'syncing';
+      state.relaySettings.lastStatusMessage = `${rows.length}건 구글 시트 전송 중...`;
+      renderLiveSheetStatus();
+
+      try {
+        await fetch(url, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'sync_slot_all_classes',
+            slotId: slot.id,
+            rubricTitle: slot.rubric.title || '',
+            subject: slot.rubric.subject || '',
+            rows: rows
+          })
+        });
+        state.relaySettings.syncState = 'synced';
+        state.relaySettings.lastSyncedAt = formatNowTime();
+        state.relaySettings.lastStatusMessage = `"${slot.rubric.title || '평가'}" 전체 반 ${rows.length}건 전송 완료 (${state.relaySettings.lastSyncedAt})`;
+        setDiagnosticLog(true, `시트 일괄 전송 완료 (${rows.length}건)`);
+        persistState();
+        showToast(`"${slot.rubric.title}" 전체 반(${rows.length}건) 구글 시트 전송을 완료했습니다.`);
+      } catch (err) {
+        state.relaySettings.syncState = 'error';
+        state.relaySettings.lastStatusMessage = '구글 시트 전송 중 오류가 발생했습니다.';
+        setDiagnosticLog(false, `시트 일괄 전송 예외: ${String(err)}`);
+        persistState();
+        showToast('구글 시트 전송 중 오류가 발생했습니다.');
+      }
+    }
+
+    function clearLocalCache() {
+      if (!confirm('저장된 평가 칸, 반별 산출물, 문구 캐시를 모두 초기화할까요?')) return;
+      pdfSessionStore.clear();
+      localStorage.removeItem(STORAGE_KEY);
+      localStorage.removeItem('worklab_project_saenggibu_v6');
+      localStorage.removeItem('worklab_project_saenggibu_v5');
+      localStorage.removeItem('worklab_project_saenggibu_v4');
+      state = createDefaultState();
+      persistState();
+      renderAll();
+      showToast('로컬 저장 캐시를 초기화했습니다.');
+    }
+
+    function openWorkflowGuideModal() {
+      const el = document.getElementById('workflowGuideModal');
+      if (el) el.classList.remove('hidden');
+    }
+
+    function closeWorkflowGuideModal() {
+      const el = document.getElementById('workflowGuideModal');
+      if (el) el.classList.add('hidden');
+    }
+
+    function fileToCompressedJpegBase64(file, maxDim = 1400, quality = 0.78) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const img = new Image();
+          img.onload = () => {
+            let w = img.width;
+            let h = img.height;
+            if (w > maxDim || h > maxDim) {
+              if (w >= h) {
+                h = Math.round((h * maxDim) / w);
+                w = maxDim;
+              } else {
+                w = Math.round((w * maxDim) / h);
+                h = maxDim;
+              }
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, w, h);
+            const dataUrl = canvas.toDataURL('image/jpeg', quality);
+            const base64 = dataUrl.split(',')[1] || '';
+            resolve({ mimeType: 'image/jpeg', base64: base64 });
+          };
+          img.onerror = reject;
+          img.src = reader.result;
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function handleRubricCaptureUpload(event) {
+      const files = Array.from(event.target.files || []);
+      if (files.length === 0) return;
+      const file = files[0];
+      event.target.value = '';
+
+      const slot = getActiveSlot();
+      const sheetUrl = (state.relaySettings.sheetUrl || '').trim();
+      const model = state.relaySettings.model || 'gemini-3.5-flash-lite';
+
+      if (!sheetUrl || !sheetUrl.startsWith('https://script.google.com/')) {
+        showToast('평가기준안 캡처 자동 인식을 위해 상단 연동 설정에 Apps Script URL(/exec)을 입력하세요.');
+        return;
+      }
+      if (window.location.protocol === 'file:') {
+        showToast('file:// 환경에서는 브라우저 CORS 정책으로 AI 호출이 제한됩니다. 웹 주소에서 실행하세요.');
+        return;
+      }
+
+      showToast('평가기준안 캡처 이미지를 분석해 평가 기준표를 채우는 중...');
+      state.relaySettings.syncState = 'syncing';
+      state.relaySettings.lastStatusMessage = '평가기준안 캡처 이미지 분석 중...';
+      renderLiveSheetStatus();
+
+      try {
+        const imgPayload = await fileToCompressedJpegBase64(file);
+        const extractPrompt = [
+          '당신은 교사의 평가기준안 이미지를 구조화하는 도우미입니다.',
+          '첨부된 평가기준안 캡처 이미지를 읽고 아래 JSON 형식으로만 출력하세요. 마크다운 코드블록(```)이나 설명 문장은 절대 붙이지 마세요.',
+          '{"subject":"과목 또는 영역명","title":"수행평가 또는 프로젝트명","activityType":"구술·발표|서술·논술|토의·토론|프로젝트|실험·실습|포트폴리오|기타 중 가장 적합한 값","standards":"성취기준 내용","description":"수행평가 설명 및 핵심 확인 사항","criteria":[{"name":"평가 요소명","levels":{"매우우수":"매우우수 기준","우수":"우수 기준","보통":"보통 기준"}}]}',
+          '이미지에 등급 척도가 3단계 이상이거나 표현이 조금 달라도 가장 가까운 매우우수/우수/보통 기준에 맞춰 정리하고, 평가 요소가 여러 개면 배열에 모두 포함하세요.'
+        ].join('
+');
+
+        const res = await fetch(sheetUrl, {
+          method: 'POST',
+          redirect: 'follow',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'generate_saenggibu_text',
+            model: model,
+            prompt: extractPrompt,
+            images: [imgPayload],
+            student: {
+              classNo: slot.activeClass,
+              studentId: '',
+              name: '',
+              presentationNote: '',
+              teacherRequest: ''
+            }
+          })
+        });
+
+        const rawText = await res.text();
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}: ${rawText.slice(0, 300)}`);
+        }
+
+        const data = JSON.parse(rawText);
+        if (data && data.ok === false) {
+          throw new Error(data.error || 'Gemini 중계 오류');
+        }
+
+        const rawOut = String(data?.text || data?.draft || data?.result || '')
+          .replace(/^[`]{3}(?:json)?\s*|[`]{3}$/gi, '')
+          .trim();
+        const jsonStart = rawOut.indexOf('{');
+        const jsonEnd = rawOut.lastIndexOf('}');
+        if (jsonStart === -1 || jsonEnd === -1) {
+          throw new Error('응답에서 JSON 구조를 찾지 못했습니다.');
+        }
+
+        const parsedRubric = JSON.parse(rawOut.slice(jsonStart, jsonEnd + 1));
+        const allowedTypes = ['구술·발표', '서술·논술', '토의·토론', '프로젝트', '실험·실습', '포트폴리오', '기타'];
+
+        if (parsedRubric.subject !== undefined) {
+          slot.rubric.subject = String(parsedRubric.subject || '').trim();
+        }
+        if (parsedRubric.title !== undefined && String(parsedRubric.title || '').trim()) {
+          slot.rubric.title = String(parsedRubric.title || '').trim();
+        }
+        if (parsedRubric.activityType && allowedTypes.includes(String(parsedRubric.activityType).trim())) {
+          slot.rubric.activityType = String(parsedRubric.activityType).trim();
+        }
+        if (parsedRubric.standards !== undefined) {
+          slot.rubric.standards = String(parsedRubric.standards || '').trim();
+        }
+        if (parsedRubric.description !== undefined) {
+          slot.rubric.description = String(parsedRubric.description || '').trim();
+        }
+        if (Array.isArray(parsedRubric.criteria) && parsedRubric.criteria.length > 0) {
+          slot.rubric.criteria = parsedRubric.criteria.map((c, idx) => ({
+            id: 'crit-' + Date.now() + '-' + idx + '-' + Math.random().toString(36).slice(2, 5),
+            name: String(c?.name || `평가 요소 ${idx + 1}`).trim(),
+            levels: {
+              '매우우수': String(c?.levels?.['매우우수'] || '').trim(),
+              '우수': String(c?.levels?.['우수'] || '').trim(),
+              '보통': String(c?.levels?.['보통'] || '').trim()
+            }
+          }));
+        }
+
+        persistState();
+        renderRubricForm();
+        renderStudentList();
+
+        state.relaySettings.syncState = 'synced';
+        state.relaySettings.lastSyncedAt = formatNowTime();
+        state.relaySettings.lastStatusMessage = `평가기준안 캡처 인식 및 반영 완료 (${state.relaySettings.lastSyncedAt})`;
+        setDiagnosticLog(true, '평가기준안 캡처 이미지 인식 및 1단계 평가 기준표 자동 입력 완료');
+        persistState();
+        showToast('평가기준안 캡처 내용을 인식해 1단계 항목에 반영했습니다.');
+      } catch (err) {
+        state.relaySettings.syncState = 'error';
+        state.relaySettings.lastStatusMessage = '평가기준안 캡처 인식 실패 · 진단 로그 확인';
+        setDiagnosticLog(false, `평가기준안 캡처 인식 오류: ${String(err)}`);
+        persistState();
+        showToast('평가기준안 캡처 인식 중 오류가 발생해 진단 로그에 기록했습니다.');
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function escapeAttr(str) {
+      return escapeHtml(str).replace(/'/g, '&#39;');
+    }
+
+    renderAll();
+    startStatusPolling();
+    if ((state.relaySettings.sheetUrl || '').trim().startsWith('https://script.google.com/') && window.location.protocol !== 'file:') {
+      checkLiveSheetStatus(false);
+    }
+  </script>
+</body>
+</html>
