@@ -1,0 +1,689 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>함쌤의 WORK LAB - 프로젝트 생기부 작성기</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-canvas: #111317;
+      --bg-card: #181c22;
+      --bg-elev: #202630;
+      --ink-main: #f3f5f8;
+      --ink-muted: #a8b2c1;
+      --accent: #c84b31;
+      --accent-hover: #df583c;
+      --border-crisp: rgba(255, 255, 255, 0.5);
+      --border-soft: rgba(255, 255, 255, 0.25);
+    }
+
+    body {
+      font-family: 'Noto Sans KR', sans-serif;
+      background-color: var(--bg-canvas);
+      color: var(--ink-main);
+    }
+
+    .work-card {
+      background-color: var(--bg-card);
+      border: 1.5px solid var(--border-crisp);
+    }
+
+    .work-panel {
+      background-color: var(--bg-elev);
+      border: 1.5px solid var(--border-soft);
+    }
+
+    .work-input {
+      background-color: #111317;
+      color: var(--ink-main);
+      border: 1.5px solid var(--border-crisp);
+    }
+
+    .work-input:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+
+    .btn-accent {
+      background-color: var(--accent);
+      color: #ffffff;
+    }
+
+    .btn-accent:hover {
+      background-color: var(--accent-hover);
+    }
+
+    .btn-secondary-dark {
+      background-color: #252c37;
+      color: var(--ink-main);
+      border: 1.5px solid var(--border-crisp);
+    }
+
+    .btn-secondary-dark:hover {
+      background-color: #303947;
+    }
+
+    .header-pill-btn {
+      padding: 8px 18px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 800;
+      background-color: #222731;
+      color: #f3f5f8;
+      border: 1.5px solid rgba(255, 255, 255, 0.45);
+      transition: all 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .header-pill-btn:hover {
+      background-color: #2d3442;
+      border-color: rgba(255, 255, 255, 0.8);
+    }
+
+    .header-pill-btn.active-edit {
+      background-color: var(--accent);
+      color: #ffffff;
+      border-color: #ffffff;
+    }
+
+    body.teacher-edit-active .editable-rubric-note {
+      outline: 1.5px dashed rgba(255, 123, 97, 0.85);
+      outline-offset: 2px;
+      border-radius: 6px;
+    }
+
+    .collapse-btn {
+      padding: 5px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 800;
+      background-color: #252c37;
+      color: #f3f5f8;
+      border: 1.5px solid rgba(255, 255, 255, 0.45);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .collapse-btn:hover {
+      background-color: #323b4a;
+      border-color: rgba(255, 255, 255, 0.85);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <header class="sticky top-0 z-30 bg-[#181c22] border-b border-[rgba(255,255,255,0.45)] px-4 md:px-6 py-3.5">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <span class="px-2.5 py-1 rounded text-xs font-black tracking-wider bg-[#c84b31] text-white">WORK LAB</span>
+        <div>
+          <h1 class="text-lg md:text-xl font-black tracking-tight text-[#f3f5f8]">프로젝트 생기부 작성기</h1>
+          <p class="text-xs text-[#a8b2c1]">평가 칸별 운영 · 1명 단위 PDF 멀티모달 분석 · 자동 정렬 · Apps Script 중계</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2.5">
+        <button type="button" onclick="openWorkflowGuideModal()" class="header-pill-btn">업무 가이드</button>
+        <a href="./index.html" class="header-pill-btn">메인화면</a>
+        <button id="teacherEditBtn" type="button" onclick="toggleTeacherEditMode()" class="header-pill-btn">교사 편집</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="workspaceMain" class="flex-1 max-w-7xl w-full mx-auto px-4 md:px-6 py-6 space-y-6">
+    <!-- 평가 항목(칸) 관리 허브 -->
+    <section id="slotHubSection" class="work-card rounded-2xl p-5 md:p-6 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-[rgba(255,255,255,0.25)] pb-4">
+        <div>
+          <span class="inline-block px-2.5 py-0.5 rounded text-xs font-black bg-[#c84b31] text-white mb-1">평가 모듈 허브</span>
+          <h2 class="text-xl font-black text-[#f3f5f8]">평가 항목(칸) 관리</h2>
+          <p class="text-xs md:text-sm text-[#a8b2c1] mt-0.5">
+            학기별 평가 모듈(캔바 생기부 등)을 추가·관리하고 선택하여 작업 화면으로 이동하세요.
+          </p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" onclick="createCanvaModuleSlot()" class="btn-secondary-dark px-3.5 py-2.5 rounded-xl text-xs md:text-sm font-bold transition">
+            + 캔바 생기부 추가
+          </button>
+          <button type="button" onclick="createEntryModuleSlot()" class="btn-secondary-dark px-3.5 py-2.5 rounded-xl text-xs md:text-sm font-bold transition">
+            + 엔트리 생기부 추가
+          </button>
+          <button type="button" onclick="createAssessmentSlot()" class="btn-accent px-4 py-2.5 rounded-xl text-xs md:text-sm font-black transition">
+            + 새 평가 칸 만들기
+          </button>
+          <button id="toggleBtn_hub" type="button" onclick="toggleSectionCollapse('hub')" class="collapse-btn">접기</button>
+        </div>
+      </div>
+
+      <div id="collapseBody_hub" class="space-y-5">
+        <div id="slotCardsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <!-- JS 렌더링 -->
+        </div>
+      </div>
+    </section>
+
+    <!-- 생기부 문구 종합 전용 구역 -->
+    <section id="totalSaenggibuSection" class="work-card rounded-2xl p-5 md:p-6 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-[rgba(255,255,255,0.25)] pb-4">
+        <div>
+          <span class="inline-block px-2.5 py-0.5 rounded text-xs font-black bg-[#c84b31] text-white mb-1">생기부 문구 종합</span>
+          <h2 class="text-xl font-black text-[#f3f5f8]">생기부 문구 종합 (total_saenggibu.html)</h2>
+          <p class="text-xs md:text-sm text-[#a8b2c1] mt-0.5">
+            각 평가 시트에서 생성·저장된 학생별 생기부 문구를 불러와 하나로 합치고 최종 생기부를 정리합니다.
+          </p>
+        </div>
+        <a href="./total_saenggibu.html" class="btn-accent px-4 py-2.5 rounded-xl text-xs md:text-sm font-black transition inline-flex items-center justify-center">
+          종합 생기부 열기 →
+        </a>
+      </div>
+
+      <div class="work-panel rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
+        <p class="text-xs text-[#a8b2c1] leading-relaxed">
+          모듈별 시트 데이터를 종합 페이지에서 한데 모아 학생별 문구를 합칠 수 있습니다.
+        </p>
+        <span class="text-xs font-bold text-[#f3f5f8]">대상 파일 · total_saenggibu.html</span>
+      </div>
+    </section>
+  </main>
+
+  <!-- 업무 가이드 모달 -->
+  <div id="workflowGuideModal" class="hidden fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4" onclick="if(event.target.id==='workflowGuideModal') closeWorkflowGuideModal()">
+    <div class="work-card max-w-5xl w-full max-h-[90vh] rounded-2xl p-5 md:p-6 flex flex-col gap-5 overflow-y-auto">
+      <div class="flex items-center justify-between gap-3 border-b border-[rgba(255,255,255,0.25)] pb-3">
+        <div>
+          <span class="text-xs font-black tracking-wider text-[#c84b31]">WORKFLOW GUIDE</span>
+          <h4 class="text-lg md:text-xl font-black text-[#f3f5f8]">프로젝트 생기부 작성기 업무 워크 플로우</h4>
+        </div>
+        <button type="button" onclick="closeWorkflowGuideModal()" class="btn-secondary-dark px-3.5 py-1.5 rounded-lg text-xs font-bold">
+          × 닫기
+        </button>
+      </div>
+
+      <div class="work-panel rounded-2xl p-4 md:p-5 space-y-4">
+        <div class="space-y-1">
+          <div class="text-base md:text-lg font-black text-[#f3f5f8]">프로젝트 생기부 작성 업무 워크 플로우</div>
+          <div class="text-xs font-bold text-[#a8b2c1]">함쌤의 WORK LAB · 4단계 작성 및 시트 연동 흐름</div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+          <div class="bg-[#181c22] border border-[rgba(255,255,255,0.3)] rounded-xl p-4 space-y-2">
+            <div class="text-xs font-black text-[#c84b31]">01</div>
+            <div class="text-sm font-black text-[#f3f5f8]">평가 기준 &amp; 캡처 인식</div>
+            <ul class="text-xs text-[#a8b2c1] space-y-1.5 leading-relaxed list-disc pl-4">
+              <li>평가기준안 캡처 이미지 업로드로 기준 자동 반영</li>
+              <li>성취기준·수행설명·등급 척도 확인</li>
+            </ul>
+          </div>
+
+          <div class="bg-[#181c22] border border-[rgba(255,255,255,0.3)] rounded-xl p-4 space-y-2">
+            <div class="text-xs font-black text-[#c84b31]">02</div>
+            <div class="text-sm font-black text-[#f3f5f8]">명단 불러오기 &amp; 발표 메모</div>
+            <ul class="text-xs text-[#a8b2c1] space-y-1.5 leading-relaxed list-disc pl-4">
+              <li>반별 xlsx/csv 명단 등록 및 자동 정렬</li>
+              <li>발표 현장 메모 사전 기록</li>
+            </ul>
+          </div>
+
+          <div class="bg-[#181c22] border border-[rgba(255,255,255,0.3)] rounded-xl p-4 space-y-2">
+            <div class="text-xs font-black text-[#c84b31]">03</div>
+            <div class="text-sm font-black text-[#f3f5f8]">PDF 분석 &amp; 자동 재검토</div>
+            <ul class="text-xs text-[#a8b2c1] space-y-1.5 leading-relaxed list-disc pl-4">
+              <li>학생 1명 PDF 업로드 후 초안 생성 및 균형 재검토</li>
+              <li>검토하기 모달에서 요청사항 재작성</li>
+            </ul>
+          </div>
+
+          <div class="bg-[#181c22] border border-[rgba(255,255,255,0.3)] rounded-xl p-4 space-y-2">
+            <div class="text-xs font-black text-[#c84b31]">04</div>
+            <div class="text-sm font-black text-[#f3f5f8]">완료 &amp; 시트 덮어쓰기</div>
+            <ul class="text-xs text-[#a8b2c1] space-y-1.5 leading-relaxed list-disc pl-4">
+              <li>완료 버튼으로 자동 시트 덮어쓰기 실행</li>
+              <li>다른 기기에서 시트 불러오기로 이어 작업</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 삭제 확인 팝업 모달 -->
+  <div id="deleteConfirmModal" class="hidden fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4" onclick="if(event.target.id==='deleteConfirmModal') closeDeleteConfirmModal()">
+    <div class="work-card max-w-md w-full rounded-2xl p-6 space-y-4">
+      <div>
+        <span class="text-xs font-black text-[#ff8a73]">삭제 확인</span>
+        <h4 class="text-lg font-black text-[#f3f5f8] mt-1">정말 삭제하시겠습니까?</h4>
+        <p id="deleteConfirmMessage" class="text-xs text-[#a8b2c1] mt-1.5 leading-relaxed">
+          선택한 학생 항목과 생성된 생기부 문구가 삭제됩니다.
+        </p>
+      </div>
+      <div class="flex items-center justify-end gap-2 pt-2">
+        <button type="button" onclick="closeDeleteConfirmModal()" class="btn-secondary-dark px-4 py-2 rounded-xl text-xs font-bold">
+          취소
+        </button>
+        <button id="deleteConfirmActionBtn" type="button" class="btn-accent px-4 py-2 rounded-xl text-xs font-black">
+          삭제
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 안내 토스트 -->
+  <div id="toastBanner" class="hidden fixed bottom-5 right-5 z-50 bg-[#202630] text-[#f3f5f8] border border-[rgba(255,255,255,0.5)] px-4 py-3 rounded-xl text-sm font-bold shadow-xl">
+    메시지
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'worklab_project_saenggibu_v7';
+
+    function createAiWorldPreset() {
+      return {
+        subject: '정보',
+        title: '다. AI 세상 탐색하기',
+        activityType: '구술·발표',
+        standards: '[9정04-05] 인공지능 학습에 필요한 데이터의 수집과 활용에서 발생하는 윤리적인 문제의 해결 방안을 구상한다.\n[9정05-01] 디지털 사회의 특성을 탐구하고, 사회 변화에 따른 직업의 변화를 탐구한다.',
+        description: '캔바 산출물을 바탕으로 인공지능 윤리 문제와 해결방안, 디지털 사회의 특성과 AI 기술, 사회 변화에 따른 직업 변화를 얼마나 정확하고 구체적으로 탐구·발표했는지 확인하여 생기부 문구를 작성합니다.',
+        criteria: [
+          {
+            id: 'crit-1',
+            name: '인공지능 윤리 문제 분석 및 해결방안 구상하기',
+            levels: {
+              '매우우수': '인공지능 기술의 윤리적 문제를 분석하고 타당한 해결 방안을 구상하여 발표함',
+              '우수': '인공지능 기술의 윤리적 문제를 분석하였으나 타당한 해결방안을 부분적으로 구상하여 발표함',
+              '보통': '인공지능 기술의 윤리적 문제를 분석하지 못함'
+            }
+          },
+          {
+            id: 'crit-2',
+            name: '디지털 사회의 특성과 인공지능 기술 탐구하기',
+            levels: {
+              '매우우수': '디지털 사회의 특성을 분석하고 관련된 인공지능 기술을 정확하게 탐구하여 발표함',
+              '우수': '디지털 사회의 특성을 분석하였으나 관련된 인공지능 기술을 부분적으로 탐구하여 발표함',
+              '보통': '디지털 사회의 특성을 분석하지 못함'
+            }
+          },
+          {
+            id: 'crit-3',
+            name: '사회 변화에 따른 직업의 변화 탐구하기',
+            levels: {
+              '매우우수': '디지털 사회 변화를 분석하고 인공지능 기술로 인한 직업적 변화상을 정확하게 탐구하여 발표함',
+              '우수': '디지털 사회 변화를 분석하였으나 인공지능 기술로 인한 직업적 변화상을 부분적으로 탐구하여 발표함',
+              '보통': '디지털 사회 변화를 분석하지 못함'
+            }
+          }
+        ]
+      };
+    }
+
+    function createEmptyClassMap() {
+      const map = {};
+      for (let c = 1; c <= 9; c++) {
+        map[String(c)] = { students: [] };
+      }
+      return map;
+    }
+
+    function createSlot(id, presetData, moduleType = 'canva') {
+      return {
+        id: id,
+        moduleType: moduleType,
+        rubric: presetData,
+        activeClass: '1',
+        classes: createEmptyClassMap()
+      };
+    }
+
+    function createDefaultCollapsedSections() {
+      return {
+        relay: true,
+        hub: false,
+        step1: false,
+        step2: false,
+        step3: false
+      };
+    }
+
+    function createDefaultState() {
+      const firstSlot = createSlot('slot-ai-world', createAiWorldPreset(), 'canva');
+      return {
+        teacherEditMode: false,
+        viewMode: 'hub',
+        activeSlotId: firstSlot.id,
+        slots: [firstSlot],
+        collapsedSections: createDefaultCollapsedSections(),
+        relaySettings: {
+          model: 'gemini-3.5-flash-lite',
+          sheetUrl: '',
+          syncState: 'idle',
+          lastSyncedAt: '',
+          lastStatusMessage: '',
+          lastDiagnosticText: '아직 AI 문구 생성 또는 시트 호출 기록이 없습니다.',
+          lastDiagnosticOk: null
+        }
+      };
+    }
+
+    let state = loadState();
+
+    function loadState() {
+      const base = createDefaultState();
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY)
+          || localStorage.getItem('worklab_project_saenggibu_v6')
+          || localStorage.getItem('worklab_project_saenggibu_v5')
+          || localStorage.getItem('worklab_project_saenggibu_v4');
+        if (!raw) return base;
+        const parsed = JSON.parse(raw);
+        const slots = Array.isArray(parsed.slots) && parsed.slots.length > 0
+          ? parsed.slots.map(s => {
+              const normClasses = createEmptyClassMap();
+              for (let c = 1; c <= 9; c++) {
+                const key = String(c);
+                const rawStudents = Array.isArray(s.classes?.[key]?.students) ? s.classes[key].students : [];
+                normClasses[key] = {
+                  students: rawStudents.map(st => ({
+                    ...st,
+                    hasPdf: typeof st.hasPdf === 'boolean' ? st.hasPdf : Boolean((st.extractedText || '').trim() || (st.sourceFile && st.sourceFile.toLowerCase().endsWith('.pdf'))),
+                    completed: Boolean(st.completed)
+                  }))
+                };
+              }
+              return {
+                id: s.id || ('slot-' + Math.random().toString(36).slice(2, 7)),
+                moduleType: s.moduleType || 'canva',
+                rubric: {
+                  ...createAiWorldPreset(),
+                  ...(s.rubric || {}),
+                  criteria: Array.isArray(s.rubric?.criteria) && s.rubric.criteria.length > 0
+                    ? s.rubric.criteria
+                    : createAiWorldPreset().criteria
+                },
+                activeClass: s.activeClass || '1',
+                classes: normClasses
+              };
+            })
+          : base.slots;
+
+        const activeSlotId = slots.some(s => s.id === parsed.activeSlotId)
+          ? parsed.activeSlotId
+          : slots[0].id;
+
+        return {
+          teacherEditMode: Boolean(parsed.teacherEditMode),
+          viewMode: 'hub',
+          activeSlotId: activeSlotId,
+          slots: slots,
+          collapsedSections: {
+            ...createDefaultCollapsedSections(),
+            ...(parsed.collapsedSections || {})
+          },
+          relaySettings: {
+            ...base.relaySettings,
+            ...(parsed.relaySettings || {})
+          }
+        };
+      } catch (e) {
+        return base;
+      }
+    }
+
+    function persistState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        showToast('브라우저 저장 공간 한계로 일부 데이터가 저장되지 않았습니다.');
+      }
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toastBanner');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => {
+        el.classList.add('hidden');
+      }, 3000);
+    }
+
+    function toggleTeacherEditMode() {
+      state.teacherEditMode = !state.teacherEditMode;
+      persistState();
+      syncTeacherEditUi();
+      showToast(state.teacherEditMode ? '교사 편집 모드를 켰습니다.' : '교사 편집 모드를 종료했습니다.');
+    }
+
+    function syncTeacherEditUi() {
+      const btn = document.getElementById('teacherEditBtn');
+      document.body.classList.toggle('teacher-edit-active', Boolean(state.teacherEditMode));
+      if (btn) {
+        btn.classList.toggle('active-edit', Boolean(state.teacherEditMode));
+        btn.textContent = state.teacherEditMode ? '교사 편집 중' : '교사 편집';
+      }
+    }
+
+    function deriveTitleFromCaptureName(fileName) {
+      const base = String(fileName || '').replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim();
+      const cleaned = base.replace(/(평가기준표|평가기준안|루브릭|캡처|스크린샷|이미지|사본|최종)/gi, '').trim();
+      return cleaned || '평가기준안 제목 확인 필요';
+    }
+
+    function createEntryModuleSlot() {
+      const input = document.createElement('input');
+      input.type = 'file';
+      input.accept = 'image/*,.pdf';
+      input.onchange = async (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const detectedTitle = deriveTitleFromCaptureName(file.name);
+        const newSlot = createSlot('slot-entry-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6), {
+          subject: '정보',
+          title: detectedTitle,
+          activityType: '프로젝트',
+          standards: '',
+          description: `평가기준안 캡처(${file.name}) 기반 엔트리 평가 모듈입니다.`,
+          rubricCaptureName: file.name,
+          criteria: [
+            {
+              id: 'crit-' + Date.now(),
+              name: '평가 요소 1',
+              levels: { '매우우수': '', '우수': '', '보통': '' }
+            }
+          ]
+        }, 'entry');
+        state.slots.push(newSlot);
+        state.activeSlotId = newSlot.id;
+        persistState();
+        renderSlotHub();
+        showToast(`평가기준안 캡처 "${file.name}" 기준으로 "${detectedTitle}" 칸을 만들었습니다.`);
+      };
+      input.click();
+    }
+
+    function createCanvaModuleSlot() {
+      const idx = state.slots.length + 1;
+      const newSlot = createSlot('slot-canva-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6), {
+        subject: '정보',
+        title: `캔바 평가 모듈 ${idx}`,
+        activityType: '구술·발표',
+        standards: '',
+        description: '캔바 산출물과 발표 내용을 바탕으로 생기부 문구를 작성합니다. 1단계에서 평가기준안 캡처를 업로드해 기준을 반영하세요.',
+        criteria: [
+          {
+            id: 'crit-' + Date.now(),
+            name: '평가 요소 1',
+            levels: { '매우우수': '', '우수': '', '보통': '' }
+          }
+        ]
+      }, 'canva');
+      state.slots.push(newSlot);
+      state.activeSlotId = newSlot.id;
+      persistState();
+      renderSlotHub();
+      showToast(`"${newSlot.rubric.title}" 캔바 평가 모듈을 추가했습니다.`);
+    }
+
+    function createAssessmentSlot() {
+      const idx = state.slots.length + 1;
+      const newSlot = createSlot('slot-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6), {
+        subject: '',
+        title: `새 평가 칸 ${idx}`,
+        activityType: '프로젝트',
+        standards: '',
+        description: '',
+        criteria: [
+          {
+            id: 'crit-' + Date.now(),
+            name: '평가 요소 1',
+            levels: { '매우우수': '', '우수': '', '보통': '' }
+          }
+        ]
+      }, 'canva');
+      state.slots.push(newSlot);
+      state.activeSlotId = newSlot.id;
+      persistState();
+      renderSlotHub();
+      showToast(`"${newSlot.rubric.title}" 평가 칸을 추가했습니다.`);
+    }
+
+    function enterAssessmentSlot(slotId) {
+      const targetSlot = state.slots.find(s => s.id === slotId);
+      if (!targetSlot) return;
+      state.activeSlotId = slotId;
+      state.viewMode = 'detail';
+      persistState();
+      const isEntry = targetSlot.moduleType === 'entry' || /엔트리/.test(String(targetSlot.rubric?.title || ''));
+      const targetPage = isEntry ? './entry_saenggibu.html' : './canva_saenggibu.html';
+      window.location.href = `${targetPage}?slot=${encodeURIComponent(slotId)}`;
+    }
+
+    function deleteAssessmentSlot(slotId) {
+      if (state.slots.length <= 1) {
+        showToast('최소 1개의 평가 칸은 유지해야 합니다.');
+        return;
+      }
+      const target = state.slots.find(s => s.id === slotId);
+      if (!confirm(`"${(target && target.rubric && target.rubric.title) || '평가 칸'}"과 그 안의 반별 자료·문구를 삭제할까요?`)) return;
+      state.slots = state.slots.filter(s => s.id !== slotId);
+      if (state.activeSlotId === slotId) {
+        state.activeSlotId = state.slots[0].id;
+      }
+      persistState();
+      renderSlotHub();
+      showToast('평가 칸을 삭제했습니다.');
+    }
+
+    function toggleSectionCollapse(secKey) {
+      if (!state.collapsedSections) state.collapsedSections = createDefaultCollapsedSections();
+      state.collapsedSections[secKey] = !state.collapsedSections[secKey];
+      persistState();
+      applySectionCollapseUi();
+    }
+
+    function applySectionCollapseUi() {
+      const isCollapsed = Boolean(state.collapsedSections && state.collapsedSections.hub);
+      const bodyEl = document.getElementById('collapseBody_hub');
+      const btnEl = document.getElementById('toggleBtn_hub');
+      if (bodyEl) bodyEl.classList.toggle('hidden', isCollapsed);
+      if (btnEl) btnEl.textContent = isCollapsed ? '펼치기' : '접기';
+    }
+
+    function uploadRubricCaptureForSlot(slotId) {
+      const targetSlot = state.slots.find(s => s.id === slotId);
+      if (!targetSlot) return;
+      const input = document.createElement('input');
+      input.type = 'file';
+      input.accept = 'image/*,.pdf';
+      input.onchange = (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const detectedTitle = deriveTitleFromCaptureName(file.name);
+        targetSlot.rubric.title = detectedTitle;
+        targetSlot.rubric.rubricCaptureName = file.name;
+        persistState();
+        renderSlotHub();
+        showToast(`제목을 "${detectedTitle}"(으)로 반영했습니다.`);
+      };
+      input.click();
+    }
+
+    function renderSlotHub() {
+      const grid = document.getElementById('slotCardsGrid');
+      grid.innerHTML = '';
+
+      state.slots.forEach(slot => {
+        let totalStudents = 0;
+        let totalDone = 0;
+        for (let c = 1; c <= 9; c++) {
+          const stus = (slot.classes && slot.classes[String(c)] && slot.classes[String(c)].students) || [];
+          totalStudents += stus.length;
+          totalDone += stus.filter(s => Boolean(s.completed)).length;
+        }
+
+        const card = document.createElement('div');
+        card.className = 'work-panel rounded-2xl p-4 flex flex-col justify-between gap-4';
+        const isEntryModule = slot.moduleType === 'entry';
+        const moduleBadge = isEntryModule ? '엔트리 생기부' : '캔바 생기부';
+        const openBtnLabel = isEntryModule ? '엔트리 생기부 열기 →' : '캔바 생기부 열기 →';
+        card.innerHTML = `
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-bold px-2 py-0.5 rounded bg-[#252c37] text-[#a8b2c1] border border-[rgba(255,255,255,0.25)]">
+                ${moduleBadge} · ${escapeHtml(slot.rubric.subject || '영역 미지정')} · ${escapeHtml(slot.rubric.activityType || '활동')}
+              </span>
+              <span class="text-xs font-bold text-[#a8b2c1]">완료 ${totalDone}/${totalStudents}</span>
+            </div>
+            <h3 class="text-lg font-black text-[#f3f5f8]">${escapeHtml(slot.rubric.title || '제목 없는 평가 칸')}</h3>
+            <p class="text-xs text-[#a8b2c1] line-clamp-2 leading-relaxed">
+              ${escapeHtml(slot.rubric.description || slot.rubric.standards || '평가 기준과 수행 설명을 입력하고 작업하세요.')}
+            </p>
+          </div>
+
+          <div class="flex items-center justify-between gap-2 pt-2 border-t border-[rgba(255,255,255,0.2)]">
+            <button type="button" onclick="enterAssessmentSlot('${slot.id}')" class="btn-accent flex-1 py-2 rounded-xl text-xs font-black transition">
+              ${openBtnLabel}
+            </button>
+            ${isEntryModule ? `<button type="button" onclick="uploadRubricCaptureForSlot('${slot.id}')" class="btn-secondary-dark px-3 py-2 rounded-xl text-xs font-bold transition">기준표 캡처</button>` : ''}
+            <button type="button" onclick="deleteAssessmentSlot('${slot.id}')" class="btn-secondary-dark px-3 py-2 rounded-xl text-xs font-bold text-[#ff8a73] transition">
+              삭제
+            </button>
+          </div>
+        `;
+        grid.appendChild(card);
+      });
+    }
+
+    function openWorkflowGuideModal() {
+      const el = document.getElementById('workflowGuideModal');
+      if (el) el.classList.remove('hidden');
+    }
+
+    function closeWorkflowGuideModal() {
+      const el = document.getElementById('workflowGuideModal');
+      if (el) el.classList.add('hidden');
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function escapeAttr(str) {
+      return escapeHtml(str).replace(/'/g, '&#39;');
+    }
+
+    syncTeacherEditUi();
+    renderSlotHub();
+    applySectionCollapseUi();
+  </script>
+</body>
+</html>
