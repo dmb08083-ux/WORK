@@ -1,0 +1,2141 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>함쌤의 WORK LAB - 동아리 생기부 작성</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-canvas: #111317;
+      --bg-card: #181c22;
+      --bg-elev: #202630;
+      --ink-main: #f3f5f8;
+      --ink-muted: #a8b2c1;
+      --accent: #c84b31;
+      --accent-hover: #df583c;
+      --border-crisp: rgba(255, 255, 255, 0.5);
+      --border-soft: rgba(255, 255, 255, 0.25);
+    }
+
+    body {
+      font-family: 'Noto Sans KR', sans-serif;
+      background-color: var(--bg-canvas);
+      color: var(--ink-main);
+    }
+
+    .work-card {
+      background-color: var(--bg-card);
+      border: 1.5px solid var(--border-crisp);
+    }
+
+    .work-panel {
+      background-color: var(--bg-elev);
+      border: 1.5px solid var(--border-soft);
+    }
+
+    .work-input {
+      background-color: #111317;
+      color: var(--ink-main);
+      border: 1.5px solid var(--border-crisp);
+    }
+
+    .work-input:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+
+    .btn-accent {
+      background-color: var(--accent);
+      color: #ffffff;
+    }
+
+    .btn-accent:hover {
+      background-color: var(--accent-hover);
+    }
+
+    .btn-secondary-dark {
+      background-color: #252c37;
+      color: var(--ink-main);
+      border: 1.5px solid var(--border-crisp);
+    }
+
+    .btn-secondary-dark:hover {
+      background-color: #303947;
+    }
+
+    .btn-blue {
+      background-color: #2563eb;
+      color: #ffffff;
+      border: 1.5px solid rgba(147, 197, 253, 0.7);
+    }
+
+    .btn-blue:hover {
+      background-color: #1d4ed8;
+    }
+
+    .header-pill-btn {
+      padding: 8px 18px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 800;
+      background-color: #222731;
+      color: #f3f5f8;
+      border: 1.5px solid rgba(255, 255, 255, 0.45);
+      transition: all 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .header-pill-btn:hover {
+      background-color: #2d3442;
+      border-color: rgba(255, 255, 255, 0.8);
+    }
+
+    .header-pill-btn.active-edit {
+      background-color: var(--accent);
+      color: #ffffff;
+      border-color: #ffffff;
+    }
+
+    body.teacher-edit-active .editable-rubric-note {
+      outline: 1.5px dashed rgba(255, 123, 97, 0.85);
+      outline-offset: 2px;
+      border-radius: 6px;
+    }
+
+    .collapse-btn {
+      padding: 5px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 800;
+      background-color: #252c37;
+      color: #f3f5f8;
+      border: 1.5px solid rgba(255, 255, 255, 0.45);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .student-drag-over {
+      outline: 2px dashed #c84b31;
+      outline-offset: 2px;
+    }
+
+    .collapse-btn:hover {
+      background-color: #323b4a;
+      border-color: rgba(255, 255, 255, 0.85);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- 상단 고정 내비게이션 바 -->
+  <header class="sticky top-0 z-30 bg-[#181c22] border-b border-[rgba(255,255,255,0.45)] px-4 md:px-6 py-3.5">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <span class="px-2.5 py-1 rounded text-xs font-black tracking-wider bg-[#c84b31] text-white">WORK LAB</span>
+        <div>
+          <h1 id="topHeaderTitle" class="text-lg md:text-xl font-black tracking-tight text-[#f3f5f8]">동아리 생기부 작성</h1>
+          <p class="text-xs text-[#a8b2c1]">수업 PDF 체크리스트 · 나이스 엑셀 명단 매칭 · 한 문단 생성 · 구글 시트 동기화</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2.5">
+        <button type="button" onclick="openWorkflowGuideModal()" class="header-pill-btn">업무 가이드</button>
+        <a href="./index.html" class="header-pill-btn">메인화면</a>
+        <button id="teacherEditBtn" type="button" onclick="toggleTeacherEditMode()" class="header-pill-btn">교사 편집</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 교사용 메인 작업대 -->
+  <main id="workspaceMain" class="flex-1 max-w-7xl w-full mx-auto px-4 md:px-6 py-6 space-y-6">
+
+    <!-- 통합 상단 제어 바 -->
+    <section class="work-card rounded-2xl p-4 md:p-5 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2.5">
+          <div>
+            <div class="text-xs font-bold text-[#c84b31]">Google Apps Script 중계</div>
+            <h2 id="activeSlotHeading" class="text-lg md:text-xl font-black text-[#f3f5f8]">동아리 생기부 작성</h2>
+          </div>
+          <span id="liveSheetStatusPill" class="px-3 py-1 rounded-full text-xs font-black bg-[#252c37] text-[#a8b2c1] border border-[rgba(255,255,255,0.4)]">
+            연동 대기 · URL 미입력
+          </span>
+          <button type="button" onclick="syncCurrentSlotAllClassesToSheet()" class="btn-accent px-3.5 py-2 rounded-xl text-xs md:text-sm font-black transition">
+            시트 덮어쓰기
+          </button>
+          <button type="button" onclick="checkLiveSheetStatus(true)" class="btn-secondary-dark px-3 py-2 rounded-xl text-xs md:text-sm font-bold transition">
+            시트 불러오기
+          </button>
+          <button type="button" onclick="clearLocalCache()" class="btn-secondary-dark px-3.5 py-2 rounded-xl text-xs md:text-sm font-bold text-[#ff8a73] transition">
+            캐시 초기화
+          </button>
+          <button id="toggleBtn_relay" type="button" onclick="toggleSectionCollapse('relay')" class="collapse-btn">연동 설정</button>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-[#a8b2c1] pt-1 border-t border-[rgba(255,255,255,0.15)]">
+        <span id="liveSheetMetaText">최근 동기화 기록 없음 (로컬 캐시 초기화 시 브라우저 저장값만 지워지며 구글 시트 데이터는 유지됩니다.)</span>
+      </div>
+
+      <div id="collapseBody_relay" class="hidden space-y-3 pt-3 border-t border-[rgba(255,255,255,0.2)]">
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div class="md:col-span-2">
+            <label class="block text-xs font-bold text-[#a8b2c1] mb-1">Google Apps Script 웹 앱 URL (/exec · Gemini 중계 &amp; 시트 동기화)</label>
+            <input id="sheetWebhookInput" type="url" oninput="handleSheetUrlInput()" placeholder="https://script.google.com/macros/s/.../exec" class="work-input w-full rounded-xl px-3 py-2 text-xs" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-[#a8b2c1] mb-1">Gemini 모델 (Apps Script 전달용)</label>
+            <select id="geminiModelSelect" onchange="saveRelaySettings()" class="work-input w-full rounded-xl px-3 py-2 text-xs font-bold">
+              <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (권장)</option>
+              <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite</option>
+              <option value="gemini-2.5-flash">gemini-2.5-flash (레거시)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="work-panel rounded-xl p-3 space-y-1.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs font-black text-[#f3f5f8]">최근 AI·시트 중계 진단 로그</span>
+            <span id="relayDiagnosticBadge" class="text-[11px] font-bold px-2 py-0.5 rounded bg-[#252c37] text-[#a8b2c1] border border-[rgba(255,255,255,0.25)]">
+              대기 중
+            </span>
+          </div>
+          <pre id="relayDiagnosticLog" class="text-[11px] text-[#a8b2c1] whitespace-pre-wrap break-all leading-relaxed bg-[#111317] border border-[rgba(255,255,255,0.2)] rounded-lg p-2.5">아직 AI 문구 생성 또는 시트 호출 기록이 없습니다. 오류가 발생하면 여기에 상세 사유가 표시됩니다.</pre>
+        </div>
+
+        <p class="text-xs text-[#a8b2c1]">
+          ※ 로컬 <code>file://</code> 경로에서는 브라우저 CORS 정책으로 <code>fetch</code> 요청이 제한될 수 있으므로 로컬 서버나 웹 호스팅 환경에서 실행하고, GitHub Pages 반영 후에는 <code>Ctrl+Shift+R</code>(Mac: <code>Cmd+Shift+R</code>)로 강력 새로고침하세요.
+        </p>
+      </div>
+    </section>
+
+    <!-- 1단계: 동아리 설정 · 수업 PDF 추가 · 나이스 엑셀 입출력 -->
+    <section class="work-card rounded-2xl p-5 md:p-6 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-[rgba(255,255,255,0.25)] pb-4">
+        <div>
+          <span class="inline-block px-2.5 py-0.5 rounded text-xs font-black bg-[#c84b31] text-white mb-1">1단계 · 동아리 설정 &amp; 수업 PDF &amp; 나이스 엑셀</span>
+          <h3 class="text-lg md:text-xl font-black text-[#f3f5f8]">동아리 기본 설정 · 수업 PDF 목록 · 나이스(NEIS) 양식</h3>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <label for="lessonPdfInput" class="btn-secondary-dark px-3 py-2 rounded-lg text-xs font-bold cursor-pointer transition">
+            수업 PDF 추가
+          </label>
+          <input id="lessonPdfInput" type="file" accept=".pdf,application/pdf" multiple onchange="handleLessonPdfUpload(event)" class="hidden" />
+          <label for="neisExcelInput" class="btn-secondary-dark px-3 py-2 rounded-lg text-xs font-bold cursor-pointer transition">
+            나이스 양식(.xlsx) 업로드
+          </label>
+          <input id="neisExcelInput" type="file" accept=".xlsx,.xls" onchange="handleNeisExcelUpload(event)" class="hidden" />
+          <button type="button" onclick="downloadFilledNeisExcel()" class="btn-accent px-3.5 py-2 rounded-lg text-xs font-black transition">
+            나이스 엑셀 다운로드
+          </button>
+          <button id="toggleBtn_step1" type="button" onclick="toggleSectionCollapse('step1')" class="collapse-btn">접기</button>
+        </div>
+      </div>
+
+      <div id="collapseBody_step1" class="space-y-4">
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div>
+            <label class="block text-xs font-bold text-[#a8b2c1] mb-1">동아리 이름</label>
+            <input id="clubNameInput" type="text" oninput="syncClubMeta()" placeholder="예: 코딩탐구반, 드론창작반" class="work-input editable-rubric-note w-full rounded-xl px-3.5 py-2 text-sm font-bold" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-[#a8b2c1] mb-1">영역 / 활동명 (선택)</label>
+            <input id="clubMetaInput" type="text" oninput="syncClubMeta()" placeholder="예: 진로탐색활동 · 자율동아리" class="work-input editable-rubric-note w-full rounded-xl px-3.5 py-2 text-sm font-bold" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-[#a8b2c1] mb-1">기본 목표 분량 (Byte · 학생별 조절 가능)</label>
+            <input id="defaultTargetBytesInput" type="number" min="100" max="2000" step="10" oninput="syncDefaultTargetBytes(this.value)" class="work-input w-full rounded-xl px-3.5 py-2 text-sm font-bold" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <div class="lg:col-span-7 work-panel rounded-xl p-4 space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="text-xs font-black text-[#f3f5f8]">추가된 수업 PDF 목록 (<span id="lessonPdfCountLabel">0</span>개)</span>
+              <div class="flex items-center gap-1.5">
+                <button id="pdfSortAscBtn" type="button" onclick="setPdfSortOrder('asc')" class="btn-accent px-2.5 py-1 rounded-lg text-[11px] font-black">차시 오름차순</button>
+                <button id="pdfSortDescBtn" type="button" onclick="setPdfSortOrder('desc')" class="btn-secondary-dark px-2.5 py-1 rounded-lg text-[11px] font-bold">차시 내림차순</button>
+              </div>
+            </div>
+            <div id="lessonPdfListBox" class="space-y-2 max-h-52 overflow-y-auto pr-1"></div>
+          </div>
+
+          <div class="lg:col-span-5 work-panel rounded-xl p-4 space-y-2.5">
+            <span class="block text-xs font-black text-[#f3f5f8]">나이스(NEIS) 양식 및 명단 관리</span>
+            <p id="neisTemplateStatus" class="text-xs text-[#a8b2c1] leading-relaxed">
+              나이스 동아리 양식(.xlsx)을 업로드하면 학년·반·번호(또는 학번)와 성명을 읽어 아래 명단에 반영하고, 다운로드 시 <code>특기사항</code> 열에만 문구를 채워 저장합니다.
+            </p>
+            <div class="flex flex-wrap gap-2 pt-1">
+              <button type="button" onclick="generateAllStudentsDrafts()" class="btn-accent px-3.5 py-2 rounded-lg text-xs font-black transition">
+                전체 부원 문구 작성
+              </button>
+              <button type="button" onclick="openOverlapPanel()" class="btn-blue px-3.5 py-2 rounded-lg text-xs font-black transition">
+                문구 겹침 검사·다양화
+              </button>
+              <button type="button" onclick="sortStudentsAction()" class="btn-secondary-dark px-3 py-2 rounded-lg text-xs font-bold transition">
+                학번·이름순 정렬
+              </button>
+              <button type="button" onclick="addStudentRow()" class="btn-secondary-dark px-3 py-2 rounded-lg text-xs font-bold transition">
+                + 부원 추가
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <div class="lg:col-span-6 work-panel rounded-xl p-4 space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="text-xs font-black text-[#f3f5f8]">수업 PDF 핵심 요약 확인·수정 (업로드 시 자동 생성)</span>
+              <span id="lessonPdfSummaryCountLabel" class="text-[11px] text-[#a8b2c1]">0개</span>
+            </div>
+            <div id="lessonPdfSummaryBox" class="space-y-2 max-h-56 overflow-y-auto pr-1"></div>
+          </div>
+
+          <div class="lg:col-span-6 work-panel rounded-xl p-4 space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="text-xs font-black text-[#f3f5f8]">Gemini 프롬프트 편집기 (직접 수정 가능)</span>
+              <button type="button" onclick="resetCustomPromptTemplate()" class="btn-secondary-dark px-2.5 py-1 rounded-lg text-[11px] font-bold">
+                기본값 복원
+              </button>
+            </div>
+            <textarea id="customPromptTemplateInput" rows="6" oninput="updateCustomPromptTemplate(this.value)" class="work-input w-full rounded-xl p-3 text-xs leading-relaxed" placeholder="Gemini 문구 생성 규칙을 직접 수정하세요."></textarea>
+            <p class="text-[11px] text-[#a8b2c1]">
+              ※ 학생 이름은 자동 제외되며, 생성 시 선택한 4점·1~3점 척도, PDF 핵심 요약, 추가 메모, 목표 Byte가 함께 전달됩니다.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2단계: 부원 명단 · 체크리스트 팝업/요약 · 한 문단 생기부 작성 -->
+    <section class="work-card rounded-2xl p-5 md:p-6 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-[rgba(255,255,255,0.25)] pb-4">
+        <div>
+          <span class="inline-block px-2.5 py-0.5 rounded text-xs font-black bg-[#c84b31] text-white mb-1">2단계 · 부원별 체크 &amp; 생기부 문구 작성</span>
+          <h3 id="studentListHeading" class="text-lg md:text-xl font-black text-[#f3f5f8]">부원 명단 (0명)</h3>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="text-xs text-[#a8b2c1]">
+            <strong>체크리스트 팝업</strong>에서 특징을 체크하면 메인 카드에 <strong>체크 요약</strong>이 표시되고, <strong>작성</strong> 버튼으로 한 문단 문구를 만듭니다.
+          </span>
+          <button id="toggleBtn_step2" type="button" onclick="toggleSectionCollapse('step2')" class="collapse-btn">접기</button>
+        </div>
+      </div>
+
+      <div id="collapseBody_step2">
+        <div id="studentListContainer" class="space-y-4"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- 체크리스트 팝업 모달 -->
+  <div id="checklistModal" class="hidden fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4" onclick="if(event.target.id==='checklistModal') closeChecklistModal()">
+    <div class="work-card max-w-2xl w-full max-h-[88vh] rounded-2xl p-5 flex flex-col gap-4 overflow-y-auto">
+      <div class="flex items-center justify-between gap-2 border-b border-[rgba(255,255,255,0.25)] pb-3">
+        <div>
+          <span class="text-xs font-black text-[#c84b31]">OBSERVATION CHECKLIST</span>
+          <h4 id="checklistModalTitle" class="text-lg font-black text-[#f3f5f8]">관찰 체크리스트</h4>
+        </div>
+        <button type="button" onclick="closeChecklistModal()" class="btn-secondary-dark px-3 py-1.5 rounded-lg text-xs font-bold">
+          × 닫기
+        </button>
+      </div>
+
+      <div class="bg-[#111317] border border-[rgba(255,255,255,0.2)] rounded-xl px-3.5 py-2.5 space-y-2">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span class="text-xs font-black text-[#f3f5f8]">가이드: 4점(탁월) 3개 권장 · 나머지 1~3점 선택</span>
+          <span id="checklistProgressLabel" class="text-xs font-black text-[#8ef0b8]">4점 0 / 3 · 전체 0 / 10</span>
+        </div>
+        <label class="inline-flex items-center gap-2 text-[11px] text-[#a8b2c1] cursor-pointer">
+          <input id="ignoreScoreRuleCheckbox" type="checkbox" onchange="toggleIgnoreScoreRule(this.checked)" class="rounded" />
+          <span>예외 학생: 4점 3개 권장 규칙 무시하고 작성</span>
+        </label>
+      </div>
+
+      <div id="checklistModalItems" class="space-y-2"></div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-[rgba(255,255,255,0.25)]">
+        <button type="button" onclick="clearModalChecks()" class="btn-secondary-dark px-3 py-2 rounded-lg text-xs font-bold">
+          선택 해제
+        </button>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="closeChecklistModal()" class="btn-secondary-dark px-4 py-2 rounded-lg text-xs font-bold">
+            요약만 저장
+          </button>
+          <button type="button" onclick="applyModalChecksAndGenerate()" class="btn-accent px-4 py-2 rounded-lg text-xs font-black">
+            체크 반영 후 작성
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 업무 가이드 모달 -->
+  <div id="workflowGuideModal" class="hidden fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4" onclick="if(event.target.id==='workflowGuideModal') closeWorkflowGuideModal()">
+    <div class="work-card max-w-4xl w-full max-h-[90vh] rounded-2xl p-5 flex flex-col gap-4 overflow-y-auto">
+      <div class="flex items-center justify-between gap-2 border-b border-[rgba(255,255,255,0.25)] pb-3">
+        <div>
+          <span class="text-xs font-black text-[#c84b31]">WORKFLOW GUIDE</span>
+          <h4 class="text-lg font-black text-[#f3f5f8]">동아리 생기부 작성 흐름</h4>
+        </div>
+        <button type="button" onclick="closeWorkflowGuideModal()" class="btn-secondary-dark px-3 py-1.5 rounded-lg text-xs font-bold">
+          × 닫기
+        </button>
+      </div>
+      <div class="work-panel rounded-xl p-4 md:p-5 space-y-4">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+          <div class="bg-[#181c22] border border-[rgba(255,255,255,0.3)] rounded-xl p-4 space-y-2">
+            <div class="text-sm font-black text-[#c84b31]">01 · 동아리 설정 &amp; PDF 요약</div>
+            <p class="text-sm text-[#f3f5f8] leading-relaxed">수업 PDF를 올리면 핵심 요약을 생성·수정하고, 나이스(.xlsx) 명단을 불러옵니다.</p>
+          </div>
+          <div class="bg-[#181c22] border border-[rgba(255,255,255,0.3)] rounded-xl p-4 space-y-2">
+            <div class="text-sm font-black text-[#c84b31]">02 · 4점 3개 권장 체크</div>
+            <p class="text-sm text-[#f3f5f8] leading-relaxed">가장 돋보이는 3항목은 4점(탁월), 나머지는 1~3점으로 선택해 문구 겹침을 줄입니다.</p>
+          </div>
+          <div class="bg-[#181c22] border border-[rgba(255,255,255,0.3)] rounded-xl p-4 space-y-2">
+            <div class="text-sm font-black text-[#c84b31]">03 · 이름 제외 문구 생성 &amp; 검수</div>
+            <p class="text-sm text-[#f3f5f8] leading-relaxed">프롬프트 편집기로 톤을 맞추고, 겹침 검사·다양화로 22명 문구를 차별화합니다.</p>
+          </div>
+          <div class="bg-[#181c22] border border-[rgba(255,255,255,0.3)] rounded-xl p-4 space-y-2">
+            <div class="text-sm font-black text-[#c84b31]">04 · 시트 동기화 &amp; 엑셀 출력</div>
+            <p class="text-sm text-[#f3f5f8] leading-relaxed">구글 시트에 반영한 뒤 나이스 양식 특기사항 열에만 문구를 채워 다운로드합니다.</p>
+          </div>
+        </div>
+        <p class="text-sm text-[#cbd5e1] leading-relaxed">※ 나이스 작성 유의사항: 한글 작성을 원칙으로 하되 영문·숫자 사용 시 특수문자·기호·한자는 피하고, 상단 안내 행과 수정 금지 열은 그대로 유지합니다.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- 문구 겹침 검사 & 다양화 모달 -->
+  <div id="overlapModal" class="hidden fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4" onclick="if(event.target.id==='overlapModal') closeOverlapModal()">
+    <div class="work-card max-w-4xl w-full max-h-[88vh] rounded-2xl p-5 flex flex-col gap-4 overflow-y-auto">
+      <div class="flex items-center justify-between gap-2 border-b border-[rgba(255,255,255,0.25)] pb-3">
+        <div>
+          <span class="text-xs font-black text-[#c84b31]">OVERLAP CHECK</span>
+          <h4 class="text-lg font-black text-[#f3f5f8]">부원 간 문구 겹침 검사 &amp; 다양화</h4>
+        </div>
+        <button type="button" onclick="closeOverlapModal()" class="btn-secondary-dark px-3 py-1.5 rounded-lg text-xs font-bold">
+          × 닫기
+        </button>
+      </div>
+      <div id="overlapModalSummary" class="text-xs text-[#a8b2c1]"></div>
+      <div id="overlapModalList" class="space-y-2.5"></div>
+    </div>
+  </div>
+
+  <!-- 안내 토스트 -->
+  <div id="toastBanner" class="hidden fixed bottom-5 right-5 z-50 bg-[#202630] text-[#f3f5f8] border border-[rgba(255,255,255,0.5)] px-4 py-3 rounded-xl text-sm font-bold shadow-xl">
+    메시지
+  </div>
+
+  <script>
+    if (window.pdfjsLib) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    }
+
+    const STORAGE_KEY = 'worklab_club_saenggibu_v21';
+    let modalStudentId = null;
+    let neisTemplateState = {
+      fileName: '',
+      workbook: null,
+      sheetName: '',
+      headerRowIdx: -1,
+      idColIdx: -1,
+      gradeColIdx: -1,
+      banColIdx: -1,
+      numColIdx: -1,
+      nameColIdx: -1,
+      saenggibuColIdx: -1
+    };
+
+    const SCALE_LEVELS = [
+      { value: 1, label: '기초', desc: '안내를 따라 기본 수행' },
+      { value: 2, label: '보통', desc: '일반적인 수준으로 이행' },
+      { value: 3, label: '우수', desc: '능동적이고 안정적 수행' },
+      { value: 4, label: '탁월', desc: '심화·응용 및 주도적 기여' }
+    ];
+
+    const DEFAULT_CHECKLIST = [
+      { id: 'chk-trait-1', sourcePdf: '프로그래밍 실력', label: '알고리즘·블록·코드 구조를 이해하고 미션 조건에 맞게 구현함' },
+      { id: 'chk-trait-2', sourcePdf: '디버깅·문제해결', label: '오류 원인을 스스로 추적하고 변수·조건을 수정해 해결함' },
+      { id: 'chk-trait-3', sourcePdf: '참여도', label: '매 차시 실습과 탐구 활동에 빠짐없이 적극적으로 참여함' },
+      { id: 'chk-trait-4', sourcePdf: '열정', label: '새로운 기능이나 심화 과제에 호기심을 갖고 도전함' },
+      { id: 'chk-trait-5', sourcePdf: '성실도', label: '준비물 정리, 시간 준수, 과제 완성 등 기본기를 꾸준히 지킴' },
+      { id: 'chk-trait-6', sourcePdf: '창의성', label: '기존 예시를 변형하거나 독창적인 아이디어로 결과물을 구성함' },
+      { id: 'chk-trait-7', sourcePdf: '협업·소통', label: '동료와 아이디어를 나누고 역할을 분담해 함께 완성함' },
+      { id: 'chk-trait-8', sourcePdf: '도움·피드백', label: '어려움을 겪는 부원을 돕거나 피드백을 수용해 개선함' },
+      { id: 'chk-trait-9', sourcePdf: '안전·장비관리', label: '장비 연결·보관 및 안전 수칙을 철저히 준수함' },
+      { id: 'chk-trait-10', sourcePdf: '성장·자기주도', label: '초반 대비 실력이 뚜렷하게 향상되고 스스로 학습 방향을 잡음' }
+    ];
+
+    function createDefaultState() {
+      return {
+        teacherEditMode: false,
+        clubName: '',
+        clubMeta: '',
+        defaultTargetBytes: 500,
+        lessonPdfs: [],
+        checklist: DEFAULT_CHECKLIST.map(function(item) { return Object.assign({}, item); }),
+        students: [],
+        pdfSortOrder: 'asc',
+        manualStudentOrder: false,
+        ignoreScoreRule: false,
+        customPromptTemplate: '당신은 교사의 동아리 생활기록부 문구 작성을 돕는 보조 도구입니다.\n동아리 생활기록부 문구 1문단을 작성하세요.\n- 문구 안에 학생 이름(성명)을 절대 넣지 마세요.\n- 4점(탁월) 항목을 핵심 강점으로 삼고, 1~2점(기초·보통) 항목은 성취로 과장하지 마세요.\n- 다른 부원 문구와 시작 표현·문장 구조가 겹치지 않도록 어미(-함, -보임, -드러냄, -기여함)를 다양화하세요.\n- 줄바꿈·머리말·불릿·특수문자/기호는 피하고 한글·공백·마침표 중심으로 작성하세요.',
+        collapsedSections: {
+          relay: true,
+          step1: false,
+          step2: false
+        },
+        relaySettings: {
+          model: 'gemini-3.5-flash-lite',
+          sheetUrl: '',
+          syncState: 'idle',
+          lastSyncedAt: '',
+          lastStatusMessage: '로컬 캐시 초기화 시 브라우저 저장값만 지워지며 구글 시트 데이터는 유지됩니다.',
+          lastDiagnosticOk: null,
+          lastDiagnosticText: '아직 AI 문구 생성 또는 시트 호출 기록이 없습니다. 오류가 발생하면 여기에 상세 사유가 표시됩니다.'
+        }
+      };
+    }
+
+    const MAIN_HUB_STORAGE_KEY = 'worklab_project_saenggibu_v7';
+    const SHARED_HUB_WEBAPP_URL = 'https://script.google.com/macros/s/AKfycbzceVOiCIyA046MvhBQKQk04mm-Ppi6INLzqk85cWlh1uZK0VJRm6X0-Hz49n137za-6A/exec';
+    const CLUB_HUB_SLOT_ID = 'slot-club-saenggibu';
+
+    function resolveInitialRelayUrl_() {
+      try {
+        const qRelay = String(new URLSearchParams(window.location.search).get('relay') || '').trim();
+        if (qRelay.startsWith('https://script.google.com/')) return qRelay;
+      } catch (_e) {}
+      try {
+        const hubRaw = localStorage.getItem(MAIN_HUB_STORAGE_KEY);
+        if (hubRaw) {
+          const hubObj = JSON.parse(hubRaw);
+          const fromMap = String(hubObj?.slotWebAppUrls?.[CLUB_HUB_SLOT_ID] || '').trim();
+          if (fromMap.startsWith('https://script.google.com/')) return fromMap;
+          const fromRelay = String(hubObj?.relaySettings?.sheetUrl || '').trim();
+          if (fromRelay.startsWith('https://script.google.com/')) return fromRelay;
+        }
+      } catch (_e2) {}
+      return '';
+    }
+
+    function syncClubUrlAndMetaToHub_() {
+      const sheetUrl = String(state?.relaySettings?.sheetUrl || '').trim();
+      const clubName = String(state?.clubName || '').trim();
+      const studentCount = Array.isArray(state?.students) ? state.students.length : 0;
+      const nowIso = new Date().toISOString();
+
+      try {
+        const hubRaw = localStorage.getItem(MAIN_HUB_STORAGE_KEY);
+        const hubObj = hubRaw ? JSON.parse(hubRaw) : {};
+        hubObj.slotWebAppUrls = (hubObj.slotWebAppUrls && typeof hubObj.slotWebAppUrls === 'object') ? hubObj.slotWebAppUrls : {};
+        if (sheetUrl.startsWith('https://script.google.com/')) {
+          hubObj.slotWebAppUrls[CLUB_HUB_SLOT_ID] = sheetUrl;
+        }
+        hubObj.hubUpdatedAt = nowIso;
+        localStorage.setItem(MAIN_HUB_STORAGE_KEY, JSON.stringify(hubObj));
+      } catch (_e) {}
+
+      if (window.location.protocol === 'file:' || !SHARED_HUB_WEBAPP_URL.startsWith('https://script.google.com/')) return;
+      try {
+        const urlMap = {};
+        if (sheetUrl.startsWith('https://script.google.com/')) {
+          urlMap[CLUB_HUB_SLOT_ID] = sheetUrl;
+        }
+        fetch(SHARED_HUB_WEBAPP_URL, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'save_hub_state',
+            slotWebAppUrls: urlMap,
+            slots: [{
+              id: CLUB_HUB_SLOT_ID,
+              moduleType: 'club',
+              webAppUrl: sheetUrl,
+              studentCount: studentCount,
+              rubric: {
+                title: clubName || '동아리 생기부',
+                subject: '동아리',
+                activityType: '실습·활동',
+                description: state.clubMeta || ''
+              }
+            }],
+            updatedAt: nowIso
+          })
+        }).catch(function() {});
+      } catch (_err) {}
+    }
+
+    async function pullClubRelayUrlFromHub_() {
+      if (window.location.protocol === 'file:' || !SHARED_HUB_WEBAPP_URL.startsWith('https://script.google.com/')) return;
+      try {
+        const sep = SHARED_HUB_WEBAPP_URL.includes('?') ? '&' : '?';
+        const res = await fetch(SHARED_HUB_WEBAPP_URL + sep + 'action=get_hub_state&_t=' + Date.now(), {
+          method: 'GET',
+          cache: 'no-store',
+          redirect: 'follow'
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        const remoteUrl = String(data?.slotWebAppUrls?.[CLUB_HUB_SLOT_ID] || '').trim();
+        if (remoteUrl.startsWith('https://script.google.com/') && !String(state.relaySettings.sheetUrl || '').trim()) {
+          state.relaySettings.sheetUrl = remoteUrl;
+          persistState();
+          renderRelaySettings();
+        }
+      } catch (_e) {}
+    }
+
+    let state = loadState();
+
+    function loadState() {
+      const base = createDefaultState();
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return base;
+        const p = JSON.parse(raw);
+        return Object.assign({}, base, p, {
+          lessonPdfs: Array.isArray(p.lessonPdfs) ? p.lessonPdfs : [],
+          checklist: (Array.isArray(p.checklist) && p.checklist.length > 0
+            ? p.checklist.filter(function(c) { return !String(c.id || '').startsWith('chk-pdf-'); })
+            : base.checklist).slice(0, 10).length > 0
+            ? (Array.isArray(p.checklist) && p.checklist.length > 0
+                ? p.checklist.filter(function(c) { return !String(c.id || '').startsWith('chk-pdf-'); })
+                : base.checklist)
+            : base.checklist,
+          students: Array.isArray(p.students) ? p.students : [],
+          pdfSortOrder: (p.pdfSortOrder === 'desc') ? 'desc' : 'asc',
+          manualStudentOrder: Boolean(p.manualStudentOrder),
+          ignoreScoreRule: Boolean(p.ignoreScoreRule),
+          customPromptTemplate: String(p.customPromptTemplate || base.customPromptTemplate || '').trim() || base.customPromptTemplate,
+          collapsedSections: Object.assign({}, base.collapsedSections, p.collapsedSections || {}),
+          relaySettings: Object.assign({}, base.relaySettings, p.relaySettings || {}, { sheetUrl: (p.relaySettings && p.relaySettings.sheetUrl) || resolveInitialRelayUrl_() })
+        });
+      } catch (_e) {
+        return base;
+      }
+    }
+
+    function persistState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (_e) {
+        showToast('브라우저 저장 용량 한계로 일부 내용이 저장되지 않았습니다.');
+      }
+      updateTitleAndHeading();
+      renderHeaderAndSheetStatus();
+      renderDiagnosticLog();
+      syncClubUrlAndMetaToHub_();
+    }
+
+    function updateTitleAndHeading() {
+      const cleanClub = String(state.clubName || '').trim();
+      const titleText = cleanClub ? ('동아리 생기부 작성(' + cleanClub + ')') : '동아리 생기부 작성';
+      document.title = '함쌤의 WORK LAB - ' + titleText;
+      const h1El = document.getElementById('topHeaderTitle');
+      const h2El = document.getElementById('activeSlotHeading');
+      if (h1El) h1El.textContent = titleText;
+      if (h2El) h2El.textContent = titleText;
+    }
+
+    function formatNowTime() {
+      const d = new Date();
+      return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') + ':' + String(d.getSeconds()).padStart(2, '0');
+    }
+
+    function setDiagnosticLog(isOk, text) {
+      state.relaySettings.lastDiagnosticOk = isOk;
+      state.relaySettings.lastDiagnosticText = '[' + formatNowTime() + '] ' + text;
+      renderDiagnosticLog();
+    }
+
+    function renderDiagnosticLog() {
+      const badge = document.getElementById('relayDiagnosticBadge');
+      const logEl = document.getElementById('relayDiagnosticLog');
+      if (logEl) logEl.textContent = state.relaySettings.lastDiagnosticText || '기록 없음';
+      if (!badge) return;
+      if (state.relaySettings.lastDiagnosticOk === true) {
+        badge.textContent = '정상';
+        badge.className = 'text-[11px] font-bold px-2 py-0.5 rounded bg-[#1f4733] text-[#8ef0b8] border border-[rgba(142,240,184,0.5)]';
+      } else if (state.relaySettings.lastDiagnosticOk === false) {
+        badge.textContent = '오류 확인';
+        badge.className = 'text-[11px] font-bold px-2 py-0.5 rounded bg-[#4a251d] text-[#ffaa96] border border-[rgba(255,170,150,0.55)]';
+      } else {
+        badge.textContent = '대기 중';
+        badge.className = 'text-[11px] font-bold px-2 py-0.5 rounded bg-[#252c37] text-[#a8b2c1] border border-[rgba(255,255,255,0.25)]';
+      }
+    }
+
+    function calcNeisBytes(text) {
+      let bytes = 0;
+      for (const ch of String(text || '')) {
+        bytes += ch.charCodeAt(0) <= 0x7f ? 1 : 2;
+      }
+      return bytes;
+    }
+
+    function sanitizeNeisText(text) {
+      return String(text || '')
+        .replace(/[\r\n]+/g, ' ')
+        .replace(/[^가-힣\u1100-\u11FF\u3130-\u318Fa-zA-Z0-9\s.,]/g, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    function hasNeisRiskyChars(text) {
+      return /[^가-힣\u1100-\u11FF\u3130-\u318Fa-zA-Z0-9\s.,]/.test(String(text || ''));
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toastBanner');
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(function() { el.classList.add('hidden'); }, 3000);
+    }
+
+    function toggleTeacherEditMode() {
+      state.teacherEditMode = !state.teacherEditMode;
+      persistState();
+      syncTeacherEditUi();
+      showToast(state.teacherEditMode ? '교사 편집 모드를 켰습니다.' : '교사 편집 모드를 종료했습니다.');
+    }
+
+    function syncTeacherEditUi() {
+      const btn = document.getElementById('teacherEditBtn');
+      document.body.classList.toggle('teacher-edit-active', Boolean(state.teacherEditMode));
+      if (btn) {
+        btn.classList.toggle('active-edit', Boolean(state.teacherEditMode));
+        btn.textContent = state.teacherEditMode ? '교사 편집 중' : '교사 편집';
+      }
+    }
+
+    function toggleSectionCollapse(key) {
+      state.collapsedSections[key] = !state.collapsedSections[key];
+      persistState();
+      renderLessonPdfSummaryBox();
+      renderPromptEditor();
+      var chkRule = document.getElementById('ignoreScoreRuleCheckbox');
+      if (chkRule) chkRule.checked = Boolean(state.ignoreScoreRule);
+      applySectionCollapseUi();
+    }
+
+    function applySectionCollapseUi() {
+      Object.keys(state.collapsedSections || {}).forEach(function(key) {
+        const collapsed = Boolean(state.collapsedSections[key]);
+        const body = document.getElementById('collapseBody_' + key);
+        const btn = document.getElementById('toggleBtn_' + key);
+        if (body) body.classList.toggle('hidden', collapsed);
+        if (btn) {
+          btn.textContent = key === 'relay'
+            ? (collapsed ? '연동 설정' : '설정 닫기')
+            : (collapsed ? '펼치기' : '접기');
+        }
+      });
+    }
+
+    function renderHeaderAndSheetStatus() {
+      const pill = document.getElementById('liveSheetStatusPill');
+      const meta = document.getElementById('liveSheetMetaText');
+      const url = (state.relaySettings.sheetUrl || '').trim();
+      const syncState = state.relaySettings.syncState || 'idle';
+      const lastSynced = state.relaySettings.lastSyncedAt || '';
+
+      let label = '연동 대기 · URL 미입력';
+      let cls = 'bg-[#252c37] text-[#a8b2c1] border-[rgba(255,255,255,0.4)]';
+      if (url && !url.startsWith('https://script.google.com/')) {
+        label = 'URL 형식 확인 필요';
+        cls = 'bg-[#4a251d] text-[#ffaa96] border-[rgba(255,170,150,0.55)]';
+      } else if (syncState === 'syncing') {
+        label = '시트 동기화 중...';
+        cls = 'bg-[#3b2d19] text-[#ffd28a] border-[rgba(255,210,138,0.55)]';
+      } else if (syncState === 'error') {
+        label = '시트 응답 확인 필요';
+        cls = 'bg-[#4a251d] text-[#ffaa96] border-[rgba(255,170,150,0.55)]';
+      } else if (url) {
+        label = lastSynced ? ('시트 연결됨 · 최종 반영 ' + lastSynced) : '시트 연결됨';
+        cls = 'bg-[#1f4733] text-[#8ef0b8] border-[rgba(142,240,184,0.5)]';
+      }
+
+      if (pill) {
+        pill.textContent = label;
+        pill.className = 'px-3 py-1 rounded-full text-xs font-black border ' + cls;
+      }
+      if (meta) {
+        meta.textContent = state.relaySettings.lastStatusMessage || '로컬 캐시 초기화 시 브라우저 저장값만 지워지며 구글 시트 데이터는 유지됩니다.';
+      }
+    }
+
+    function renderRelaySettings() {
+      const uEl = document.getElementById('sheetWebhookInput');
+      const mEl = document.getElementById('geminiModelSelect');
+      if (uEl) uEl.value = state.relaySettings.sheetUrl || '';
+      if (mEl) mEl.value = state.relaySettings.model || 'gemini-3.5-flash-lite';
+    }
+
+    function handleSheetUrlInput() {
+      state.relaySettings.sheetUrl = document.getElementById('sheetWebhookInput').value.trim();
+      state.relaySettings.syncState = 'idle';
+      persistState();
+    }
+
+    function saveRelaySettings() {
+      state.relaySettings.model = document.getElementById('geminiModelSelect').value;
+      state.relaySettings.sheetUrl = document.getElementById('sheetWebhookInput').value.trim();
+      persistState();
+    }
+
+    function syncClubMeta() {
+      state.clubName = document.getElementById('clubNameInput').value;
+      state.clubMeta = document.getElementById('clubMetaInput').value;
+      persistState();
+    }
+
+    function syncDefaultTargetBytes(val) {
+      const parsed = parseInt(val, 10);
+      if (!Number.isNaN(parsed) && parsed >= 100 && parsed <= 2000) {
+        state.defaultTargetBytes = parsed;
+        persistState();
+      }
+    }
+
+    async function handleLessonPdfUpload(event) {
+      const files = Array.from(event.target.files || []);
+      if (files.length === 0) return;
+      event.target.value = '';
+
+      if (!window.pdfjsLib) {
+        showToast('PDF 리더기를 불러오지 못했습니다.');
+        return;
+      }
+
+      let addedPdfCount = 0;
+      let addedCheckCount = 0;
+
+      for (const file of files) {
+        const cleanTitle = file.name.replace(/\.pdf$/i, '').trim() || file.name;
+        try {
+          const buf = await file.arrayBuffer();
+          const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+          const texts = [];
+          for (let p = 1; p <= Math.min(pdf.numPages, 30); p++) {
+            const page = await pdf.getPage(p);
+            const tc = await page.getTextContent();
+            const t = tc.items.map(function(it) { return it.str; }).join(' ').replace(/\s+/g, ' ').trim();
+            if (t) texts.push(t);
+          }
+          const combined = texts.join(' ');
+          const extractedItems = [];
+
+          if (/페어링|드라이버|연결|장비|세팅|설치/i.test(combined)) {
+            extractedItems.push(cleanTitle + ' 실습 환경 연결 및 기본 장비 세팅 과정을 차근차근 수행함');
+          }
+          if (/코딩|블록|미션|설계|제어|알고리즘|제작|실습/i.test(combined)) {
+            extractedItems.push(cleanTitle + ' 활동의 핵심 과제와 제어·제작 조건을 분석해 적용함');
+          }
+          if (/안전|주의|비상|착륙|점검/i.test(combined)) {
+            extractedItems.push(cleanTitle + ' 진행 중 안전 수칙과 점검 절차를 준수하며 실습함');
+          }
+          if (/발표|공유|토의|협업|정리/i.test(combined)) {
+            extractedItems.push(cleanTitle + ' 활동 결과를 정리·공유하며 탐구 내용을 보완함');
+          }
+          if (extractedItems.length === 0) {
+            extractedItems.push(cleanTitle + ' 수업 자료에 제시된 실습 활동에 성실히 참여함');
+          }
+
+          const pdfRecordId = 'pdf-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
+          var autoSummary = await buildRichPdfSummary_(cleanTitle, combined);
+          state.lessonPdfs.push({
+            id: pdfRecordId,
+            title: cleanTitle,
+            fileName: file.name,
+            pageCount: pdf.numPages,
+            itemCount: extractedItems.length,
+            summary: autoSummary
+          });
+          addedPdfCount++;
+          addedCheckCount = 0;
+        } catch (err) {
+          setDiagnosticLog(false, '수업 PDF 파싱 오류(' + file.name + '): ' + String(err));
+          showToast('"' + file.name + '" PDF를 읽는 중 오류가 발생했습니다.');
+        }
+      }
+
+      if (addedPdfCount > 0) {
+        sortLessonPdfs_();
+        persistState();
+        renderLessonPdfList();
+        renderLessonPdfSummaryBox();
+        renderStudentList();
+        showToast('수업 PDF ' + addedPdfCount + '개 추가 및 자동 요약을 완료했습니다.');
+      }
+    }
+
+    function removeLessonPdf(pdfId) {
+      const target = state.lessonPdfs.find(function(p) { return p.id === pdfId; });
+      const pdfTitle = target ? (target.title || '') : '';
+      state.lessonPdfs = state.lessonPdfs.filter(function(p) { return p.id !== pdfId; });
+      const removedCheckIds = new Set(
+        state.checklist.filter(function(c) { return c.sourcePdf === pdfTitle; }).map(function(c) { return c.id; })
+      );
+      state.checklist = state.checklist.filter(function(c) { return !removedCheckIds.has(c.id); });
+      state.students.forEach(function(s) {
+        s.checkedIds = (s.checkedIds || []).filter(function(cid) { return !removedCheckIds.has(cid); });
+      });
+      persistState();
+      renderLessonPdfList();
+      renderLessonPdfSummaryBox();
+      renderStudentList();
+      showToast('"' + pdfTitle + '" 수업 자료 및 요약을 제거했습니다.');
+    }
+
+    function renderLessonPdfList() {
+      const countEl = document.getElementById('lessonPdfCountLabel');
+      const box = document.getElementById('lessonPdfListBox');
+      if (countEl) countEl.textContent = String(state.lessonPdfs.length);
+      if (!box) return;
+
+      if (!state.lessonPdfs || state.lessonPdfs.length === 0) {
+        box.innerHTML = '<div class="bg-[#111317] border border-[rgba(255,255,255,0.2)] rounded-xl p-3 text-xs text-[#a8b2c1]">아직 추가된 수업 PDF가 없습니다. 「수업 PDF 추가」 버튼을 눌러 자료를 올려주세요.</div>';
+        return;
+      }
+
+      sortLessonPdfs_();
+      var ascBtn = document.getElementById('pdfSortAscBtn');
+      var descBtn = document.getElementById('pdfSortDescBtn');
+      var isDesc = (state.pdfSortOrder === 'desc');
+      if (ascBtn) ascBtn.className = (isDesc ? 'btn-secondary-dark' : 'btn-accent') + ' px-2.5 py-1 rounded-lg text-[11px] font-' + (isDesc ? 'bold' : 'black');
+      if (descBtn) descBtn.className = (isDesc ? 'btn-accent' : 'btn-secondary-dark') + ' px-2.5 py-1 rounded-lg text-[11px] font-' + (isDesc ? 'black' : 'bold');
+      box.innerHTML = state.lessonPdfs.map(function(pdf, idx) {
+        return (
+          '<div class="bg-[#111317] border border-[rgba(255,255,255,0.25)] rounded-xl px-3 py-2 flex items-center justify-between gap-2">' +
+            '<div class="min-w-0">' +
+              '<div class="text-xs font-black text-[#f3f5f8] truncate">#' + (idx + 1) + ' ' + escapeHtml(pdf.title) + '</div>' +
+              '<div class="text-[11px] text-[#a8b2c1]">' + escapeHtml(pdf.fileName) + ' · ' + (pdf.pageCount || 0) + '쪽 · 체크항목 ' + (pdf.itemCount || 0) + '개</div>' +
+            '</div>' +
+            '<button type="button" onclick="removeLessonPdf(\'' + escapeAttr(pdf.id) + '\')" class="text-xs font-bold text-[#ff8a73] shrink-0 px-2 py-1 rounded bg-[#252c37]">삭제</button>' +
+          '</div>'
+        );
+      }).join('');
+    }
+
+    function getScaleLabel(val) {
+      const found = SCALE_LEVELS.find(function(lv) { return lv.value === Number(val); });
+      return found ? found.label : '';
+    }
+
+    function openChecklistModal(stuId) {
+      const stu = state.students.find(function(s) { return s.id === stuId; });
+      if (!stu) return;
+      modalStudentId = stuId;
+      const titleEl = document.getElementById('checklistModalTitle');
+      const labelPrefix = stu.displayCode ? (stu.displayCode + ' ') : (stu.studentId ? (stu.studentId + ' ') : '');
+      if (titleEl) titleEl.textContent = labelPrefix + (stu.name || '부원') + ' · 학생 특성 체크 & 척도';
+      renderChecklistModalContent();
+      const modalEl = document.getElementById('checklistModal');
+      if (modalEl) modalEl.classList.remove('hidden');
+    }
+
+    function renderChecklistModalContent() {
+      const stu = state.students.find(function(s) { return s.id === modalStudentId; });
+      if (!stu) return;
+      if (!stu.ratings || typeof stu.ratings !== 'object') stu.ratings = {};
+      const ratings = stu.ratings;
+      const total = state.checklist.length;
+      const ratedCount = state.checklist.filter(function(item) { return Number(ratings[item.id]) > 0; }).length;
+
+      const progEl = document.getElementById('checklistProgressLabel');
+      var fourSelected = state.checklist.filter(function(item) { return Number(ratings[item.id]) === 4; }).length;
+      if (progEl) progEl.textContent = '4점 ' + fourSelected + ' / 3 · 전체 ' + ratedCount + ' / ' + total;
+
+      const itemsEl = document.getElementById('checklistModalItems');
+      if (!itemsEl) return;
+
+      function renderScaleButtons(itemId, currentVal) {
+        return SCALE_LEVELS.map(function(lv) {
+          const active = Number(currentVal) === lv.value;
+          const cls = active
+            ? 'bg-[#c84b31] text-white border-white'
+            : 'bg-[#181c22] text-[#f3f5f8] border-[rgba(255,255,255,0.28)] hover:border-white';
+          return (
+            '<button type="button" onclick="setModalItemRating(\'' + escapeAttr(itemId) + '\', ' + lv.value + ')" class="px-2.5 py-1.5 rounded-lg border text-xs font-black transition ' + cls + '" title="' + escapeAttr(lv.desc) + '">' +
+              lv.value + '점 · ' + lv.label +
+            '</button>'
+          );
+        }).join('');
+      }
+
+      itemsEl.innerHTML = state.checklist.map(function(item, i) {
+        const curVal = Number(ratings[item.id] || 0);
+        return (
+          '<div class="p-3 rounded-xl bg-[#111317] border border-[rgba(255,255,255,0.25)] space-y-2">' +
+            '<div class="flex items-start justify-between gap-2">' +
+              '<span class="text-xs leading-relaxed text-[#f3f5f8]">' +
+                '<strong class="text-[#a8b2c1] mr-1">' + (i + 1) + '.</strong>' +
+                '<strong class="text-[#c84b31] mr-1">[' + escapeHtml(item.sourcePdf || '특성') + ']</strong>' + escapeHtml(item.label) +
+              '</span>' +
+              (curVal > 0 ? ('<button type="button" onclick="setModalItemRating(\'' + escapeAttr(item.id) + '\', 0)" class="text-[11px] font-bold text-[#ff8a73] shrink-0">해제</button>') : '') +
+            '</div>' +
+            '<div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5">' + renderScaleButtons(item.id, curVal) + '</div>' +
+          '</div>'
+        );
+      }).join('');
+    }
+
+    function setModalItemRating(itemId, value) {
+      const stu = state.students.find(function(s) { return s.id === modalStudentId; });
+      if (!stu) return;
+      if (!stu.ratings || typeof stu.ratings !== 'object') stu.ratings = {};
+      const numVal = Number(value) || 0;
+      if (numVal <= 0) {
+        delete stu.ratings[itemId];
+      } else {
+        if (numVal === 4 && !state.ignoreScoreRule) {
+          const fourCount = state.checklist.filter(function(it) {
+            return it.id !== itemId && Number(stu.ratings[it.id]) === 4;
+          }).length;
+          if (fourCount >= 3) {
+            showToast('4점(탁월)은 3개 권장입니다. 예외 학생은 상단 체크박스를 켜주세요.');
+            return;
+          }
+        }
+        stu.ratings[itemId] = numVal;
+      }
+      stu.checkedIds = Object.keys(stu.ratings).filter(function(k) { return Number(stu.ratings[k]) > 0; });
+      persistState();
+      renderChecklistModalContent();
+      renderStudentList();
+    }
+
+    function clearModalChecks() {
+      const stu = state.students.find(function(s) { return s.id === modalStudentId; });
+      if (!stu) return;
+      stu.ratings = {};
+      stu.checkedIds = [];
+      persistState();
+      renderChecklistModalContent();
+      renderStudentList();
+    }
+
+    async function applyModalChecksAndGenerate() {
+      const targetId = modalStudentId;
+      const stu = state.students.find(function(s) { return s.id === targetId; });
+      if (stu && !state.ignoreScoreRule) {
+        const fourCnt = state.checklist.filter(function(it) { return Number((stu.ratings || {})[it.id]) === 4; }).length;
+        if (fourCnt !== 3) {
+          if (!confirm('현재 4점(탁월)이 ' + fourCnt + '개 선택되어 있습니다(3개 권장). 그래도 문구를 작성할까요?')) return;
+        }
+      }
+      closeChecklistModal();
+      if (targetId) {
+        await generateStudentOneParagraph(targetId, false);
+      }
+    }
+
+    function closeChecklistModal() {
+      modalStudentId = null;
+      const modalEl = document.getElementById('checklistModal');
+      if (modalEl) modalEl.classList.add('hidden');
+    }
+
+    function openWorkflowGuideModal() {
+      const el = document.getElementById('workflowGuideModal');
+      if (el) el.classList.remove('hidden');
+    }
+
+    function closeWorkflowGuideModal() {
+      const el = document.getElementById('workflowGuideModal');
+      if (el) el.classList.add('hidden');
+    }
+
+    function sortStudentsList(list) {
+      list.sort(function(a, b) {
+        const aId = String(a.studentId || '');
+        const bId = String(b.studentId || '');
+        if (aId && bId) {
+          const cmp = aId.localeCompare(bId, 'ko', { numeric: true });
+          if (cmp !== 0) return cmp;
+        }
+        return String(a.name || '').localeCompare(String(b.name || ''), 'ko');
+      });
+    }
+
+    function sortStudentsAction() {
+      sortStudentsList(state.students);
+      persistState();
+      renderStudentList();
+      showToast('학번·이름 순으로 정렬했습니다.');
+    }
+
+    function addStudentRow() {
+      state.students.push({
+        id: 'stu-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5),
+        studentId: '',
+        displayCode: '',
+        name: '',
+        classNo: '',
+        num: '',
+        checkedIds: [],
+        extraNote: '',
+        targetBytes: state.defaultTargetBytes || 500,
+        finalText: ''
+      });
+      persistState();
+      renderStudentList();
+    }
+
+    function removeStudentRow(stuId) {
+      state.students = state.students.filter(function(s) { return s.id !== stuId; });
+      persistState();
+      renderStudentList();
+      showToast('부원 항목을 삭제했습니다.');
+    }
+
+    function updateStudentMetaCounter_(stuId) {
+      const stu = state.students.find(function(s) { return s.id === stuId; });
+      if (!stu) return;
+      const counterEl = document.getElementById('byteCounter_' + stuId);
+      if (!counterEl) return;
+      const targetBytes = Number(stu.targetBytes) || Number(state.defaultTargetBytes) || 500;
+      const txt = stu.finalText || '';
+      const curBytes = calcNeisBytes(txt);
+      const overLimit = curBytes > targetBytes;
+      const riskyChar = hasNeisRiskyChars(txt);
+      counterEl.className = 'text-xs font-bold ' + ((overLimit || riskyChar) ? 'text-[#ff8a73]' : 'text-[#a8b2c1]');
+      counterEl.textContent = txt.length + '자 · ' + curBytes + ' / ' + targetBytes + ' Byte' + (riskyChar ? ' · 특수문자/기호 주의' : '');
+    }
+
+    function updateStudentField(stuId, field, value) {
+      const stu = state.students.find(function(s) { return s.id === stuId; });
+      if (!stu) return;
+      stu[field] = value;
+      if (field === 'studentId' || field === 'name') {
+        if (!state.manualStudentOrder) {
+          sortStudentsList(state.students);
+          persistState();
+          renderStudentList();
+        } else {
+          persistState();
+        }
+      } else {
+        persistState();
+        if (field === 'finalText' || field === 'targetBytes') {
+          updateStudentMetaCounter_(stuId);
+        }
+      }
+    }
+
+    function fitTextToTargetBytes(text, targetBytes) {
+      const limit = Math.max(120, Number(targetBytes) || 500);
+      let cleaned = sanitizeNeisText(text);
+      if (!cleaned) return '';
+      if (calcNeisBytes(cleaned) <= limit) return cleaned;
+
+      const sentences = cleaned.split(/(?<=\.)\s+/).filter(Boolean);
+      while (sentences.length > 1 && calcNeisBytes(sentences.join(' ')) > limit) {
+        sentences.pop();
+      }
+      cleaned = sentences.join(' ');
+      while (cleaned.length > 1 && calcNeisBytes(cleaned) > limit) {
+        cleaned = cleaned.slice(0, -1).trim();
+      }
+      if (!/[.함임됨]$/.test(cleaned) && calcNeisBytes(cleaned + '함.') <= limit) {
+        cleaned = cleaned.replace(/[,.]+$/, '') + '함.';
+      }
+      return cleaned;
+    }
+
+    function buildLocalOneParagraphDraft(stu) {
+      const club = sanitizeNeisText(state.clubName) || '동아리';
+      const targetBytes = Number(stu.targetBytes) || Number(state.defaultTargetBytes) || 500;
+      const checkedItems = state.checklist.filter(function(c) { return (stu.checkedIds || []).includes(c.id); });
+      const note = sanitizeNeisText(stu.extraNote);
+
+      const parts = [];
+      parts.push(club + ' 활동에 참여하여 실습 과제를 수행함.');
+
+      const ratings = stu.ratings || {};
+      const ratedEntries = state.checklist
+        .filter(function(it) { return Number(ratings[it.id]) > 0; })
+        .sort(function(a, b) { return (Number(ratings[b.id]) || 0) - (Number(ratings[a.id]) || 0); })
+        .map(function(it) {
+          const score = Number(ratings[it.id]);
+          const lbl = getScaleLabel(score);
+          return sanitizeNeisText(it.sourcePdf || it.label) + '(' + score + '점·' + lbl + ')';
+        });
+      if (ratedEntries.length > 0) {
+        parts.push('주요 특성 ' + ratedEntries.slice(0, 5).join(', ') + ' 영역에서 두드러진 모습을 보임.');
+      } else if (checkedItems.length > 0) {
+        const summaries = checkedItems.slice(0, 4).map(function(it) {
+          return sanitizeNeisText(it.label).replace(/함\.?$/, '').trim();
+        });
+        parts.push(summaries.join(', ') + ' 등을 경험하며 탐구 역량을 기름.');
+      } else {
+        parts.push('활동 안내에 따라 기본 실습에 성실히 임함.');
+      }
+
+      if (note) {
+        parts.push(note.replace(/\.+$/, '') + '.');
+      }
+
+      return fitTextToTargetBytes(parts.join(' '), targetBytes);
+    }
+
+    async function generateStudentOneParagraph(stuId, silent) {
+      const stu = state.students.find(function(s) { return s.id === stuId; });
+      if (!stu) return;
+      const targetBytes = Number(stu.targetBytes) || Number(state.defaultTargetBytes) || 500;
+      const checkedLabels = state.checklist
+        .filter(function(c) { return (stu.checkedIds || []).includes(c.id); })
+        .map(function(c) { return c.label; });
+
+      const url = (state.relaySettings.sheetUrl || '').trim();
+      const model = state.relaySettings.model || 'gemini-3.5-flash-lite';
+
+      let text = '';
+      if (url.startsWith('https://script.google.com/') && window.location.protocol !== 'file:') {
+        try {
+          state.relaySettings.syncState = 'syncing';
+          renderHeaderAndSheetStatus();
+          var ratedAll = state.checklist
+            .filter(function(c){ return Number((stu.ratings||{})[c.id]) > 0; })
+            .sort(function(a, b){ return Number((stu.ratings||{})[b.id]) - Number((stu.ratings||{})[a.id]); });
+          var strongSrc = ratedAll.filter(function(c){ return Number((stu.ratings||{})[c.id]) >= 3; });
+          if (strongSrc.length === 0 && ratedAll.length > 0) strongSrc = [ratedAll[0]];
+          var strongItems = strongSrc.map(function(c){
+              var sc = Number((stu.ratings||{})[c.id]);
+              return '[' + (c.sourcePdf||'') + '] ' + c.label + ' (' + sc + '점·' + getScaleLabel(sc) + ')';
+            });
+          var weakItems = state.checklist
+            .filter(function(c){ var sc = Number((stu.ratings||{})[c.id]); return sc > 0 && sc <= 2; })
+            .map(function(c){ return '[' + (c.sourcePdf||'') + '] (' + c.ratings[c.id] + '점)'; });
+          var pdfSummaries = (state.lessonPdfs || []).map(function(p){
+            var t = String(p.title || '').replace(/[_]+/g, ' ').replace(/\s+/g, ' ').trim();
+            var sum = String(p.summary || '').trim();
+            return sum ? (t + ': ' + sum) : t;
+          }).slice(0, 12).join(' / ');
+          var minBand = Math.max(250, targetBytes - 70);
+          var existingTexts = (state.students || [])
+            .filter(function(other){ return other.id !== stu.id && String(other.finalText || '').trim(); })
+            .slice(0, 8)
+            .map(function(other){ return String(other.finalText || '').trim().slice(0, 60); });
+          var baseTmpl = String(state.customPromptTemplate || '').trim() || '동아리 생활기록부 문구 1문단을 작성하세요.';
+          const prompt = [
+            baseTmpl,
+            '동아리명: ' + (state.clubName || '동아리'),
+            '분량 목표: ' + minBand + '~' + targetBytes + ' Byte (최대 ' + targetBytes + ' Byte 이내, 너무 짧지 않게 채울 것).',
+            '참고 차시 핵심 요약: ' + (pdfSummaries || '없음'),
+            '강점 특성(3~4점): ' + (strongItems.length > 0 ? strongItems.join(' / ') : '기본 실습 참여'),
+            '보완 참고(1~2점, 과장 금지): ' + (weakItems.length > 0 ? weakItems.join(' / ') : '없음'),
+            '추가 메모: ' + (stu.extraNote || '없음'),
+            existingTexts.length > 0 ? ('중복 회피 참고(비슷하게 쓰지 말 것): ' + existingTexts.join(' | ')) : ''
+          ].filter(Boolean).join('\n');
+
+          const res = await fetch(url, {
+            method: 'POST',
+            redirect: 'follow',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({
+              action: 'generate_saenggibu_text',
+              model: model,
+              prompt: prompt,
+              images: [],
+              student: {
+                studentId: stu.studentId || '',
+                name: stu.name || '',
+                targetBytes: targetBytes
+              }
+            })
+          });
+          const raw = await res.text();
+          if (res.ok) {
+            const parsed = JSON.parse(raw);
+            var firstDraft = String((parsed && (parsed.text || parsed.draft || parsed.result)) || '').trim();
+            if (firstDraft) {
+              var balancePrompt = [
+                '당신은 생활기록부 문구의 전체 균형과 매끄러움을 다듬는 편집자입니다.',
+                '아래 [1차 초안]이 [첫 문장 학생 요약 -> 활동 성취 서술] 구조를 유지하는지, 중복 표현이나 어색한 연결이 없는지 검수하고 최종 1문단만 출력하세요.',
+                '목표 분량: 최대 ' + targetBytes + ' Byte 이내, 특수문자·기호 제외, 머리말 없이 본문만 출력.',
+                '[1차 초안]: ' + firstDraft
+              ].join('\n');
+              try {
+                var revRes = await fetch(url, {
+                  method: 'POST',
+                  redirect: 'follow',
+                  headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                  body: JSON.stringify({
+                    action: 'generate_saenggibu_text',
+                    model: model,
+                    prompt: balancePrompt,
+                    images: [],
+                    student: { studentId: stu.studentId || '', name: stu.name || '', targetBytes: targetBytes }
+                  })
+                });
+                var revRaw = await revRes.text();
+                if (revRes.ok) {
+                  var revParsed = JSON.parse(revRaw);
+                  var polished = String((revParsed && (revParsed.text || revParsed.draft || revParsed.result)) || '').trim();
+                  text = polished || firstDraft;
+                } else {
+                  text = firstDraft;
+                }
+              } catch (_revErr) {
+                text = firstDraft;
+              }
+              state.relaySettings.syncState = 'synced';
+              state.relaySettings.lastSyncedAt = formatNowTime();
+              setDiagnosticLog(true, (stu.name || stu.studentId || '부원') + ' 문구 생성 및 균형 검수 완료 (' + targetBytes + 'B 기준)');
+            }
+          }
+        } catch (err) {
+          setDiagnosticLog(false, 'AI 생성 중 로컬 문단 생성으로 대체됨: ' + String(err));
+        }
+      }
+
+      if (!text) {
+        text = buildLocalOneParagraphDraft(stu);
+        state.relaySettings.syncState = url ? state.relaySettings.syncState : 'idle';
+      }
+
+      var safeNoName = String(text || '').replace(new RegExp(String(stu.name || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?:\s*(?:학생|군|양|은|는|이|가))?', 'g'), '').trim();
+      stu.finalText = fitTextToTargetBytes(safeNoName || text, targetBytes);
+      persistState();
+      renderStudentList();
+      if (!silent) showToast((stu.name || '부원') + ' 생기부 문구를 생성했습니다.');
+    }
+
+    async function generateAllStudentsDrafts() {
+      if (state.students.length === 0) {
+        showToast('먼저 나이스 양식을 업로드하거나 부원을 추가하세요.');
+        return;
+      }
+      if (!confirm('전체 ' + state.students.length + '명 부원의 생기부 문구를 작성할까요?')) return;
+      for (const stu of state.students) {
+        await generateStudentOneParagraph(stu.id, true);
+      }
+      showToast('전체 ' + state.students.length + '명 생기부 문구 작성을 완료했습니다.');
+    }
+
+    let draggedStudentId = null;
+
+    function moveStudentByOffset(stuId, offset) {
+      const idx = state.students.findIndex(function(s) { return s.id === stuId; });
+      if (idx === -1) return;
+      const nextIdx = idx + Number(offset || 0);
+      if (nextIdx < 0 || nextIdx >= state.students.length) return;
+      const moved = state.students.splice(idx, 1)[0];
+      state.students.splice(nextIdx, 0, moved);
+      state.manualStudentOrder = true;
+      persistState();
+      renderStudentList();
+    }
+
+    function handleStudentDragStart(event, stuId) {
+      draggedStudentId = stuId;
+      if (event && event.dataTransfer) {
+        event.dataTransfer.effectAllowed = 'move';
+        event.dataTransfer.setData('text/plain', stuId);
+      }
+    }
+
+    function handleStudentDragOver(event, targetId) {
+      if (event) event.preventDefault();
+      const card = document.getElementById('studentCard_' + targetId);
+      if (card) card.classList.add('student-drag-over');
+    }
+
+    function handleStudentDragLeave(targetId) {
+      const card = document.getElementById('studentCard_' + targetId);
+      if (card) card.classList.remove('student-drag-over');
+    }
+
+    function handleStudentDrop(event, targetId) {
+      if (event) event.preventDefault();
+      handleStudentDragLeave(targetId);
+      const sourceId = draggedStudentId || (event && event.dataTransfer ? event.dataTransfer.getData('text/plain') : '');
+      draggedStudentId = null;
+      if (!sourceId || sourceId === targetId) return;
+      const fromIdx = state.students.findIndex(function(s) { return s.id === sourceId; });
+      const toIdx = state.students.findIndex(function(s) { return s.id === targetId; });
+      if (fromIdx === -1 || toIdx === -1) return;
+      const moved = state.students.splice(fromIdx, 1)[0];
+      state.students.splice(toIdx, 0, moved);
+      state.manualStudentOrder = true;
+      persistState();
+      renderStudentList();
+    }
+
+    async function toggleStudentCompletedAndSync(stuId) {
+      const idx = state.students.findIndex(function(s) { return s.id === stuId; });
+      if (idx === -1) return;
+      const stu = state.students[idx];
+      stu.completed = !Boolean(stu.completed);
+      persistState();
+      renderStudentList();
+
+      const url = (state.relaySettings.sheetUrl || '').trim();
+      if (!url.startsWith('https://script.google.com/') || window.location.protocol === 'file:') {
+        showToast((stu.name || '부원') + (stu.completed ? ' 완료 체크됨 (시트 URL 미설정으로 로컬 저장만 됨)' : ' 완료 해제됨'));
+        return;
+      }
+
+      const txt = String(stu.finalText || '').trim();
+      const rowPayload = {
+        연번: idx + 1,
+        학번: stu.studentId || '',
+        이름: stu.name || '',
+        완료여부: stu.completed ? '완료' : '미완료',
+        체크항목수: Object.keys(stu.ratings || {}).filter(function(k){ return Number((stu.ratings||{})[k]) > 0; }).length,
+        특성척도: Object.keys(stu.ratings || {}).filter(function(k){ return Number((stu.ratings||{})[k]) > 0; }).map(function(k){
+          var it = state.checklist.find(function(x){ return x.id === k; });
+          return (it ? it.sourcePdf : k) + ':' + stu.ratings[k] + '점';
+        }).join(' | '),
+        생기부문구: txt,
+        글자수: txt.length,
+        바이트: calcNeisBytes(txt)
+      };
+
+      state.relaySettings.syncState = 'syncing';
+      renderHeaderAndSheetStatus();
+      try {
+        await fetch(url, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'update_club_student_status',
+            clubName: state.clubName || '동아리',
+            student: rowPayload,
+            row: rowPayload
+          })
+        });
+        state.relaySettings.syncState = 'synced';
+        state.relaySettings.lastSyncedAt = formatNowTime();
+        state.relaySettings.lastStatusMessage = (stu.name || '부원') + ' ' + (stu.completed ? '완료' : '미완료') + ' 시트 반영 (' + state.relaySettings.lastSyncedAt + ')';
+        setDiagnosticLog(true, '개별 완료 반영: ' + (stu.studentId || '') + ' ' + (stu.name || '') + ' → ' + (stu.completed ? '완료' : '미완료'));
+        persistState();
+        showToast((stu.name || '부원') + (stu.completed ? ' 완료 처리 및 시트 반영됨' : ' 미완료 처리 및 시트 반영됨'));
+      } catch (err) {
+        state.relaySettings.syncState = 'error';
+        setDiagnosticLog(false, '개별 완료 시트 반영 오류: ' + String(err));
+        persistState();
+        showToast('시트 반영 중 오류가 발생했습니다.');
+      }
+    }
+
+    function renderStudentList() {
+      const heading = document.getElementById('studentListHeading');
+      if (heading) heading.textContent = '부원 명단 (' + state.students.length + '명)';
+
+      const container = document.getElementById('studentListContainer');
+      if (!container) return;
+
+      if (state.students.length === 0) {
+        container.innerHTML = (
+          '<div class="work-panel rounded-2xl p-8 text-center space-y-2">' +
+            '<p class="text-sm font-bold text-[#f3f5f8]">아직 등록된 부원이 없습니다.</p>' +
+            '<p class="text-xs text-[#a8b2c1]">1단계에서 나이스 양식(.xlsx)을 업로드하면 학번·성명 명단이 자동으로 들어옵니다.</p>' +
+          '</div>'
+        );
+        return;
+      }
+
+      const labelMap = new Map(state.checklist.map(function(c) { return [c.id, c.label]; }));
+
+      container.innerHTML = state.students.map(function(stu, idx) {
+        const checkedItems = (stu.checkedIds || []).map(function(id) { return labelMap.get(id); }).filter(Boolean);
+        const targetBytes = Number(stu.targetBytes) || Number(state.defaultTargetBytes) || 500;
+        const txt = stu.finalText || '';
+        const curBytes = calcNeisBytes(txt);
+        const overLimit = curBytes > targetBytes;
+        const riskyChar = hasNeisRiskyChars(txt);
+
+        const ratingsMap = stu.ratings || {};
+        const ratedList = state.checklist.filter(function(c) { return Number(ratingsMap[c.id]) > 0; });
+        const summaryHtml = ratedList.length > 0
+          ? ('<ul class="space-y-1.5 text-xs list-disc pl-4">' + ratedList.map(function(c) {
+              var sc = Number(ratingsMap[c.id]);
+              var srcTag = String(c.sourcePdf || '특성');
+              var isRedTag = /참여도|열정|성실도|도움|안전/.test(srcTag);
+              var tagCls = isRedTag ? 'text-[#ff6b6b]' : 'text-[#e08b78]';
+              return '<li><strong class="' + tagCls + '">[' + escapeHtml(srcTag) + ']</strong> <span class="text-[#a8b2c1]">' + escapeHtml(c.label) + '</span> <span class="text-[#8ef0b8] font-bold">(' + sc + '점·' + getScaleLabel(sc) + ')</span></li>';
+            }).join('') + '</ul>')
+          : (checkedItems.length > 0
+            ? ('<ul class="space-y-1.5 text-xs list-disc pl-4">' + checkedItems.map(function(lbl) { return '<li><span class="text-[#a8b2c1]">' + escapeHtml(lbl) + '</span></li>'; }).join('') + '</ul>')
+            : '<p class="text-xs text-[#a8b2c1]">체크된 항목이 없습니다. 「체크리스트 팝업」을 눌러 특징과 점수를 선택하세요.</p>');
+
+        const isDone = Boolean(stu.completed);
+        const doneBtnCls = isDone
+          ? 'bg-[#1f4733] text-[#8ef0b8] border border-[rgba(142,240,184,0.65)]'
+          : 'btn-secondary-dark text-[#f3f5f8]';
+
+        return (
+          '<article id="studentCard_' + escapeAttr(stu.id) + '" draggable="true" ondragstart="handleStudentDragStart(event, \'' + escapeAttr(stu.id) + '\')" ondragover="handleStudentDragOver(event, \'' + escapeAttr(stu.id) + '\')" ondragleave="handleStudentDragLeave(\'' + escapeAttr(stu.id) + '\')" ondrop="handleStudentDrop(event, \'' + escapeAttr(stu.id) + '\')" class="work-card rounded-2xl p-4 md:p-5 space-y-3.5">' +
+            '<div class="flex flex-wrap items-center justify-between gap-2 border-b border-[rgba(255,255,255,0.2)] pb-3">' +
+              '<div class="flex flex-wrap items-center gap-2">' +
+                '<span class="px-2 py-1 rounded text-xs font-black bg-[#252c37] text-[#a8b2c1] border border-[rgba(255,255,255,0.35)] cursor-grab" title="드래그하여 순서 변경">⋮⋮ #' + (idx + 1) + '</span>' +
+                '<button type="button" onclick="moveStudentByOffset(\'' + escapeAttr(stu.id) + '\', -1)" class="btn-secondary-dark px-2 py-1 rounded text-xs font-black" title="위로 이동">▲</button>' +
+                '<button type="button" onclick="moveStudentByOffset(\'' + escapeAttr(stu.id) + '\', 1)" class="btn-secondary-dark px-2 py-1 rounded text-xs font-black" title="아래로 이동">▼</button>' +
+                '<input type="text" value="' + escapeAttr(stu.studentId || '') + '" oninput="updateStudentField(\'' + escapeAttr(stu.id) + '\', \'studentId\', this.value)" placeholder="학번" class="work-input rounded-lg px-2.5 py-1.5 text-xs font-bold w-24" />' +
+                '<input type="text" value="' + escapeAttr(stu.name || '') + '" oninput="updateStudentField(\'' + escapeAttr(stu.id) + '\', \'name\', this.value)" placeholder="이름" class="work-input rounded-lg px-2.5 py-1.5 text-xs font-bold w-24" />' +
+                (stu.displayCode ? ('<span class="text-xs text-[#a8b2c1]">(' + escapeHtml(stu.displayCode) + ')</span>') : '') +
+                '<button type="button" onclick="openChecklistModal(\'' + escapeAttr(stu.id) + '\')" class="btn-blue px-3 py-1.5 rounded-lg text-xs font-bold transition">체크리스트 팝업 (' + ratedList.length + '/' + state.checklist.length + ')</button>' +
+              '</div>' +
+              '<div class="flex flex-wrap items-center gap-2">' +
+                '<label class="text-xs text-[#a8b2c1] font-bold">목표 Byte</label>' +
+                '<input type="number" min="100" max="2000" step="10" value="' + targetBytes + '" oninput="updateStudentField(\'' + escapeAttr(stu.id) + '\', \'targetBytes\', this.value)" class="work-input rounded-lg px-2 py-1 text-xs font-bold w-20" />' +
+                '<button type="button" onclick="generateStudentOneParagraph(\'' + escapeAttr(stu.id) + '\', false)" class="btn-accent px-3.5 py-1.5 rounded-lg text-xs font-black transition">작성</button>' +
+                '<button type="button" onclick="toggleStudentCompletedAndSync(\'' + escapeAttr(stu.id) + '\')" class="px-3 py-1.5 rounded-lg text-xs font-black transition ' + doneBtnCls + '">' + (isDone ? '완료됨 · 시트반영' : '완료') + '</button>' +
+                '<button type="button" onclick="removeStudentRow(\'' + escapeAttr(stu.id) + '\')" class="btn-secondary-dark px-2.5 py-1.5 rounded-lg text-xs font-bold text-[#ff8a73] transition">삭제</button>' +
+              '</div>' +
+            '</div>' +
+            '<div class="grid grid-cols-1 lg:grid-cols-12 gap-4">' +
+              '<div class="lg:col-span-5 work-panel rounded-xl p-3.5 space-y-2.5">' +
+                '<div class="text-xs font-black text-[#f3f5f8]">체크 요약</div>' +
+                summaryHtml +
+                '<div class="pt-2 border-t border-[rgba(255,255,255,0.15)]">' +
+                  '<label class="block text-[11px] font-bold text-[#a8b2c1] mb-1">추가 메모 (선택)</label>' +
+                  '<input type="text" value="' + escapeAttr(stu.extraNote || '') + '" oninput="updateStudentField(\'' + escapeAttr(stu.id) + '\', \'extraNote\', this.value)" placeholder="학생별 한 줄 메모" class="work-input w-full rounded-lg px-2.5 py-1.5 text-xs" />' +
+                '</div>' +
+              '</div>' +
+              '<div class="lg:col-span-7 space-y-1.5">' +
+                '<div class="flex items-center justify-between gap-2">' +
+                  '<label class="text-xs font-black text-[#f3f5f8]">생기부 문구</label>' +
+                  '<span id="byteCounter_' + escapeAttr(stu.id) + '" class="text-xs font-bold ' + ((overLimit || riskyChar) ? 'text-[#ff8a73]' : 'text-[#a8b2c1]') + '">' +
+                    txt.length + '자 · ' + curBytes + ' / ' + targetBytes + ' Byte' + (riskyChar ? ' · 특수문자/기호 주의' : '') +
+                  '</span>' +
+                '</div>' +
+                '<textarea rows="5" oninput="updateStudentField(\'' + escapeAttr(stu.id) + '\', \'finalText\', this.value)" placeholder="체크리스트 선택 후 「작성」 버튼을 누르거나 직접 입력하세요." class="work-input w-full rounded-xl p-3 text-xs leading-relaxed">' + escapeHtml(txt) + '</textarea>' +
+              '</div>' +
+            '</div>' +
+          '</article>'
+        );
+      }).join('');
+    }
+
+    function normalizeNameKey(name) {
+      return String(name || '').replace(/\s+/g, '').trim();
+    }
+
+    function buildStudentIdFromRow(row, gradeColIdx, banColIdx, numColIdx, idColIdx) {
+      if (idColIdx !== -1 && String(row[idColIdx] ?? '').trim()) {
+        return String(row[idColIdx]).trim();
+      }
+      const g = gradeColIdx !== -1 ? String(row[gradeColIdx] ?? '').trim() : '';
+      const b = banColIdx !== -1 ? String(row[banColIdx] ?? '').trim() : '';
+      const n = numColIdx !== -1 ? String(row[numColIdx] ?? '').trim() : '';
+      if (g && b && n) {
+        return g + b.padStart(2, '0') + n.padStart(2, '0');
+      }
+      return '';
+    }
+
+    function buildDisplayCodeFromRow(row, gradeColIdx, banColIdx, numColIdx) {
+      const g = gradeColIdx !== -1 ? String(row[gradeColIdx] ?? '').trim() : '';
+      const b = banColIdx !== -1 ? String(row[banColIdx] ?? '').trim() : '';
+      const n = numColIdx !== -1 ? String(row[numColIdx] ?? '').trim() : '';
+      if (g && b && n) return g + '학년 ' + b + '반 ' + n + '번';
+      if (b && n) return b + '반 ' + n + '번';
+      return '';
+    }
+
+    async function handleNeisExcelUpload(event) {
+      const files = Array.from(event.target.files || []);
+      if (files.length === 0) return;
+      const file = files[0];
+      event.target.value = '';
+
+      if (!window.XLSX) {
+        showToast('엑셀 라이브러리를 불러오지 못했습니다.');
+        return;
+      }
+
+      try {
+        const buf = await file.arrayBuffer();
+        const wb = XLSX.read(buf, { type: 'array' });
+        const sheetName = wb.SheetNames[0];
+        const ws = wb.Sheets[sheetName];
+        const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+
+        let headerRowIdx = -1;
+        let idColIdx = -1;
+        let gradeColIdx = -1;
+        let banColIdx = -1;
+        let numColIdx = -1;
+        let nameColIdx = -1;
+        let areaColIdx = -1;
+        let activityColIdx = -1;
+        let saenggibuColIdx = -1;
+
+        for (let r = 0; r < rows.length; r++) {
+          const cells = (rows[r] || []).map(function(v) { return String(v ?? '').trim(); });
+          const nameIdx = cells.findIndex(function(c) { return /^(성명|이름)$/.test(c); });
+          const sgIdx = cells.findIndex(function(c) { return /특기사항|생기부/.test(c); });
+          if (nameIdx !== -1) {
+            headerRowIdx = r;
+            nameColIdx = nameIdx;
+            saenggibuColIdx = sgIdx !== -1 ? sgIdx : cells.length - 1;
+            idColIdx = cells.findIndex(function(c) { return /학번/.test(c); });
+            gradeColIdx = cells.findIndex(function(c) { return /^학년$/.test(c); });
+            banColIdx = cells.findIndex(function(c) { return /^반$/.test(c); });
+            numColIdx = cells.findIndex(function(c) { return /^번호$/.test(c); });
+            areaColIdx = cells.findIndex(function(c) { return /^영역$/.test(c); });
+            activityColIdx = cells.findIndex(function(c) { return /^활동명$/.test(c); });
+            break;
+          }
+        }
+
+        if (headerRowIdx === -1 || nameColIdx === -1) {
+          showToast('나이스 양식에서 「성명」 열을 찾지 못했습니다.');
+          return;
+        }
+
+        neisTemplateState = {
+          fileName: file.name,
+          workbook: wb,
+          sheetName: sheetName,
+          headerRowIdx: headerRowIdx,
+          idColIdx: idColIdx,
+          gradeColIdx: gradeColIdx,
+          banColIdx: banColIdx,
+          numColIdx: numColIdx,
+          nameColIdx: nameColIdx,
+          saenggibuColIdx: saenggibuColIdx
+        };
+
+        const firstDataRow = rows.slice(headerRowIdx + 1).find(function(r) { return String((r && r[nameColIdx]) || '').trim(); });
+        if (firstDataRow && !String(state.clubMeta || '').trim()) {
+          const areaVal = areaColIdx !== -1 ? String(firstDataRow[areaColIdx] || '').trim() : '';
+          const actVal = activityColIdx !== -1 ? String(firstDataRow[activityColIdx] || '').trim() : '';
+          if (areaVal || actVal) {
+            state.clubMeta = [areaVal, actVal].filter(Boolean).join(' · ');
+            const metaEl = document.getElementById('clubMetaInput');
+            if (metaEl) metaEl.value = state.clubMeta;
+          }
+        }
+
+        const matchedStudents = [];
+        for (let r = headerRowIdx + 1; r < rows.length; r++) {
+          const row = rows[r] || [];
+          const name = String(row[nameColIdx] || '').trim();
+          if (!name) continue;
+          const sid = buildStudentIdFromRow(row, gradeColIdx, banColIdx, numColIdx, idColIdx);
+          const dispCode = buildDisplayCodeFromRow(row, gradeColIdx, banColIdx, numColIdx);
+          const ban = banColIdx !== -1 ? String(row[banColIdx] || '').trim() : '';
+          const num = numColIdx !== -1 ? String(row[numColIdx] || '').trim() : '';
+          const existing = state.students.find(function(s) {
+            return (sid && s.studentId && String(s.studentId).trim() === sid) ||
+              (normalizeNameKey(s.name) === normalizeNameKey(name));
+          });
+          matchedStudents.push({
+            id: (existing && existing.id) || ('stu-neis-' + r + '-' + normalizeNameKey(name)),
+            studentId: sid || (existing && existing.studentId) || '',
+            displayCode: dispCode || (existing && existing.displayCode) || '',
+            name: name,
+            classNo: ban || (existing && existing.classNo) || '',
+            num: num || (existing && existing.num) || '',
+            checkedIds: (existing && existing.checkedIds) || [],
+            extraNote: (existing && existing.extraNote) || '',
+            targetBytes: (existing && existing.targetBytes) || state.defaultTargetBytes || 500,
+            finalText: (existing && existing.finalText) || String(row[saenggibuColIdx] || '').trim()
+          });
+        }
+
+        if (matchedStudents.length > 0) {
+          state.students = matchedStudents;
+          sortStudentsList(state.students);
+          persistState();
+          renderStudentList();
+        }
+
+        const stEl = document.getElementById('neisTemplateStatus');
+        if (stEl) {
+          stEl.textContent = '"' + file.name + '" 로드 완료 · ' + matchedStudents.length + '명 반영됨 (학번+이름 대조, 「' + (rows[headerRowIdx][saenggibuColIdx] || '특기사항') + '」 열에만 채워 다운로드됩니다.)';
+        }
+        showToast('나이스 양식에서 ' + matchedStudents.length + '명 명단을 불러왔습니다.');
+      } catch (err) {
+        setDiagnosticLog(false, '나이스 엑셀 업로드 오류: ' + String(err));
+        showToast('나이스 엑셀 파일을 읽는 중 오류가 발생했습니다.');
+      }
+    }
+
+    function downloadFilledNeisExcel() {
+      if (!window.XLSX) {
+        showToast('엑셀 라이브러리를 불러오지 못했습니다.');
+        return;
+      }
+
+      if (neisTemplateState.workbook && neisTemplateState.sheetName) {
+        const wb = neisTemplateState.workbook;
+        const ws = wb.Sheets[neisTemplateState.sheetName];
+        const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+        const headerRowIdx = neisTemplateState.headerRowIdx;
+        const idColIdx = neisTemplateState.idColIdx;
+        const gradeColIdx = neisTemplateState.gradeColIdx;
+        const banColIdx = neisTemplateState.banColIdx;
+        const numColIdx = neisTemplateState.numColIdx;
+        const nameColIdx = neisTemplateState.nameColIdx;
+        const saenggibuColIdx = neisTemplateState.saenggibuColIdx;
+
+        let filledCount = 0;
+        for (let r = headerRowIdx + 1; r < rows.length; r++) {
+          const row = rows[r] || [];
+          const excelName = String(row[nameColIdx] || '').trim();
+          if (!excelName) continue;
+          const excelSid = buildStudentIdFromRow(row, gradeColIdx, banColIdx, numColIdx, idColIdx);
+
+          const stu = state.students.find(function(s) {
+            return (excelSid && s.studentId && String(s.studentId).trim() === excelSid && normalizeNameKey(s.name) === normalizeNameKey(excelName)) ||
+              (!excelSid && normalizeNameKey(s.name) === normalizeNameKey(excelName));
+          });
+
+          if (stu && String(stu.finalText || '').trim()) {
+            const cellRef = XLSX.utils.encode_cell({ r: r, c: saenggibuColIdx });
+            ws[cellRef] = { t: 's', v: String(stu.finalText).trim() };
+            filledCount++;
+          }
+        }
+
+        const outName = neisTemplateState.fileName
+          ? neisTemplateState.fileName.replace(/\.xlsx$/i, '_작성완료.xlsx')
+          : '동아리_생기부_나이스_작성완료.xlsx';
+        XLSX.writeFile(wb, outName);
+        showToast('나이스 양식에 ' + filledCount + '명 특기사항을 채워 다운로드했습니다.');
+        return;
+      }
+
+      const exportRows = [['학번', '성명', '생기부 특기사항', '바이트']];
+      state.students.forEach(function(s) {
+        const t = String(s.finalText || '').trim();
+        exportRows.push([s.studentId || '', s.name || '', t, calcNeisBytes(t)]);
+      });
+      const wb = XLSX.utils.book_new();
+      const ws = XLSX.utils.aoa_to_sheet(exportRows);
+      XLSX.utils.book_append_sheet(wb, ws, '동아리_특기사항');
+      XLSX.writeFile(wb, '동아리_특기사항.xlsx');
+      showToast('동아리 특기사항 엑셀 파일을 다운로드했습니다.');
+    }
+
+    async function checkLiveSheetStatus(showNotice) {
+      const url = (state.relaySettings.sheetUrl || '').trim();
+      if (!url || !url.startsWith('https://script.google.com/')) {
+        renderHeaderAndSheetStatus();
+        if (showNotice) showToast('먼저 유효한 Google Apps Script 웹 앱 URL(/exec)을 입력하세요.');
+        return;
+      }
+      if (window.location.protocol === 'file:') {
+        state.relaySettings.syncState = 'error';
+        state.relaySettings.lastStatusMessage = 'file:// 환경에서는 브라우저 CORS 정책으로 시트 호출이 제한됩니다.';
+        setDiagnosticLog(false, 'GET 차단: file:// 환경에서 실행 중입니다.');
+        persistState();
+        return;
+      }
+
+      state.relaySettings.syncState = 'syncing';
+      renderHeaderAndSheetStatus();
+
+      try {
+        const res = await fetch(url, { method: 'GET', redirect: 'follow' });
+        const rawText = await res.text();
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        let parsed = null;
+        try { parsed = JSON.parse(rawText); } catch (_e) { parsed = null; }
+
+        if (parsed && Array.isArray(parsed.rows)) {
+          parsed.rows.forEach(function(r) {
+            const sid = String(r['학번'] || '').trim();
+            const nm = String(r['이름'] || '').trim();
+            const txt = String(r['생기부문구'] || r['특기사항'] || '').trim();
+            if (!sid && !nm) return;
+            const target = state.students.find(function(s) {
+              return (sid && String(s.studentId).trim() === sid) || (nm && normalizeNameKey(s.name) === normalizeNameKey(nm));
+            });
+            if (target && txt) target.finalText = txt;
+          });
+        }
+
+        state.relaySettings.syncState = 'synced';
+        state.relaySettings.lastSyncedAt = formatNowTime();
+        state.relaySettings.lastStatusMessage = '구글 시트 동기화 완료 (' + state.relaySettings.lastSyncedAt + ')';
+        setDiagnosticLog(true, 'GET 시트 불러오기 완료 (' + ((parsed && parsed.rows && parsed.rows.length) || 0) + '행)');
+        persistState();
+        renderStudentList();
+        if (showNotice) showToast('구글 시트 내용을 불러왔습니다.');
+      } catch (err) {
+        state.relaySettings.syncState = 'error';
+        state.relaySettings.lastStatusMessage = '구글 시트 호출 오류 · 진단 로그 확인';
+        setDiagnosticLog(false, 'GET 오류: ' + String(err));
+        persistState();
+        if (showNotice) showToast('구글 시트 불러오기 중 오류가 발생했습니다.');
+      }
+    }
+
+    async function syncCurrentSlotAllClassesToSheet() {
+      const url = (state.relaySettings.sheetUrl || '').trim();
+      if (!url || !url.startsWith('https://script.google.com/')) {
+        showToast('상단 「연동 설정」에서 Google Apps Script 웹 앱 URL(/exec)을 먼저 입력하세요.');
+        return;
+      }
+      if (window.location.protocol === 'file:') {
+        showToast('file:// 환경에서는 브라우저 CORS 정책으로 전송이 제한됩니다.');
+        return;
+      }
+
+      const rows = state.students.map(function(s, idx) {
+        const txt = String(s.finalText || '').trim();
+        return {
+          연번: idx + 1,
+          학번: s.studentId || '',
+          이름: s.name || '',
+          체크항목수: Object.keys(s.ratings || {}).filter(function(k){return Number((s.ratings||{})[k])>0;}).length,
+          특성척도: Object.keys(s.ratings || {}).filter(function(k){return Number((s.ratings||{})[k])>0;}).map(function(k){var it=state.checklist.find(function(x){return x.id===k;});return (it?it.sourcePdf:k)+':'+s.ratings[k]+'점';}).join(' | '),
+          생기부문구: txt,
+          글자수: txt.length,
+          바이트: calcNeisBytes(txt)
+        };
+      });
+
+      state.relaySettings.syncState = 'syncing';
+      renderHeaderAndSheetStatus();
+
+      try {
+        await fetch(url, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'sync_club_saenggibu',
+            clubName: state.clubName || '동아리',
+            rows: rows
+          })
+        });
+        state.relaySettings.syncState = 'synced';
+        state.relaySettings.lastSyncedAt = formatNowTime();
+        state.relaySettings.lastStatusMessage = '구글 시트 덮어쓰기 완료 (' + rows.length + '명 · ' + state.relaySettings.lastSyncedAt + ')';
+        setDiagnosticLog(true, 'POST 시트 동기화 전송 완료 (' + rows.length + '명)');
+        persistState();
+        showToast('부원 ' + rows.length + '명 데이터를 구글 시트에 반영했습니다.');
+      } catch (err) {
+        state.relaySettings.syncState = 'error';
+        state.relaySettings.lastStatusMessage = '구글 시트 전송 실패 · 진단 로그 확인';
+        setDiagnosticLog(false, 'POST 전송 오류: ' + String(err));
+        persistState();
+        showToast('구글 시트 전송 중 오류가 발생했습니다.');
+      }
+    }
+
+    function clearLocalCache() {
+      if (!confirm('브라우저 로컬 캐시를 초기화할까요? (이미 구글 시트에 동기화된 데이터는 유지됩니다.)')) return;
+      localStorage.removeItem(STORAGE_KEY);
+      state = createDefaultState();
+      neisTemplateState.workbook = null;
+      persistState();
+      if (!String(state.relaySettings.sheetUrl || '').trim()) { var initUrl = resolveInitialRelayUrl_(); if (initUrl) { state.relaySettings.sheetUrl = initUrl; renderRelaySettings(); renderHeaderAndSheetStatus(); } }
+    renderAll();
+    pullClubRelayUrlFromHub_();
+      showToast('브라우저 로컬 캐시를 초기화했습니다.');
+    }
+
+    function calcTextSimilarity_(a, b) {
+      var ta = String(a || '').replace(/[^가-힣a-zA-Z0-9\s]/g, ' ').trim();
+      var tb = String(b || '').replace(/[^가-힣a-zA-Z0-9\s]/g, ' ').trim();
+      if (!ta || !tb) return 0;
+      var sa = new Set(ta.split(/\s+/).filter(function(w) { return w.length >= 2; }));
+      var sb = new Set(tb.split(/\s+/).filter(function(w) { return w.length >= 2; }));
+      if (sa.size === 0 || sb.size === 0) return 0;
+      var inter = 0;
+      sa.forEach(function(w) { if (sb.has(w)) inter++; });
+      var union = new Set([].concat(Array.from(sa), Array.from(sb))).size;
+      return union > 0 ? (inter / union) : 0;
+    }
+
+    function openOverlapModal() {
+      openOverlapPanel();
+    }
+
+    function openOverlapPanel() {
+      var summaryEl = document.getElementById('overlapModalSummary');
+      var listEl = document.getElementById('overlapModalList');
+      var students = state.students || [];
+      var pairs = [];
+
+      for (var i = 0; i < students.length; i++) {
+        for (var j = i + 1; j < students.length; j++) {
+          var a = students[i];
+          var b = students[j];
+          if (!String(a.finalText || '').trim() || !String(b.finalText || '').trim()) continue;
+          var sim = calcTextSimilarity_(a.finalText, b.finalText);
+          if (sim >= 0.35) {
+            pairs.push({ a: a, b: b, sim: sim });
+          }
+        }
+      }
+      pairs.sort(function(x, y) { return y.sim - x.sim; });
+
+      if (summaryEl) {
+        summaryEl.textContent = '검사 대상 ' + students.length + '명 · 유사도 35% 이상 겹침 의심 쌍 ' + pairs.length + '건';
+      }
+      if (listEl) {
+        if (pairs.length === 0) {
+          listEl.innerHTML = '<div class="work-panel rounded-xl p-4 text-xs text-[#8ef0b8]">겹침 의심 문구가 없습니다.</div>';
+        } else {
+          listEl.innerHTML = pairs.slice(0, 30).map(function(p) {
+            var pct = Math.round(p.sim * 100);
+            return (
+              '<div class="work-panel rounded-xl p-3.5 space-y-2">' +
+                '<div class="flex flex-wrap items-center justify-between gap-2">' +
+                  '<span class="text-xs font-black text-[#ffaa96]">유사도 ' + pct + '% · ' + escapeHtml(p.a.studentId || '') + ' ' + escapeHtml(p.a.name || '') + ' ↔ ' + escapeHtml(p.b.studentId || '') + ' ' + escapeHtml(p.b.name || '') + '</span>' +
+                  '<button type="button" onclick="diversifyStudentPair(\'' + escapeAttr(p.a.id) + '\', \'' + escapeAttr(p.b.id) + '\')" class="btn-accent px-3 py-1 rounded-lg text-xs font-black">뒤쪽 학생 다양화 재작성</button>' +
+                '</div>' +
+                '<p class="text-[11px] text-[#cbd5e1] line-clamp-2">' + escapeHtml(p.a.finalText || '') + '</p>' +
+                '<p class="text-[11px] text-[#a8b2c1] line-clamp-2">' + escapeHtml(p.b.finalText || '') + '</p>' +
+              '</div>'
+            );
+          }).join('');
+        }
+      }
+      var modal = document.getElementById('overlapModal');
+      if (modal) modal.classList.remove('hidden');
+    }
+
+    function closeOverlapModal() {
+      var modal = document.getElementById('overlapModal');
+      if (modal) modal.classList.add('hidden');
+    }
+
+    async function diversifyStudentPair(idA, idB) {
+      var stuB = (state.students || []).find(function(s) { return s.id === idB; });
+      if (!stuB) return;
+      stuB.extraNote = ((stuB.extraNote || '') + ' 다른 부원과 표현·전개 방식 차별화').trim();
+      await generateStudentOneParagraph(stuB.id, false);
+      openOverlapPanel();
+    }
+
+    function extractChasiNumber_(title) {
+      var m = String(title || '').match(/(\d+)\s*차시/);
+      return m ? parseInt(m[1], 10) : 9999;
+    }
+
+    function sortLessonPdfs_() {
+      var order = (state.pdfSortOrder === 'desc') ? -1 : 1;
+      state.lessonPdfs = (state.lessonPdfs || []).slice().sort(function(a, b) {
+        var na = extractChasiNumber_(a.title || a.fileName || '');
+        var nb = extractChasiNumber_(b.title || b.fileName || '');
+        if (na !== nb) return (na - nb) * order;
+        return String(a.title || '').localeCompare(String(b.title || ''), 'ko') * order;
+      });
+    }
+
+    function setPdfSortOrder(order) {
+      state.pdfSortOrder = (order === 'desc') ? 'desc' : 'asc';
+      sortLessonPdfs_();
+      persistState();
+      renderLessonPdfList();
+      renderLessonPdfSummaryBox();
+      showToast(state.pdfSortOrder === 'asc' ? '차시 오름차순으로 정렬했습니다.' : '차시 내림차순으로 정렬했습니다.');
+    }
+
+    function detectBodyChasiMismatch_(title, text) {
+      var fm = String(title || '').match(/(\d+)\s*차시/);
+      var bm = String(text || '').match(/\[\s*(\d+)\s*차시\s*\]/);
+      if (fm && bm && fm[1] !== bm[1]) {
+        return '본문 ' + bm[1] + '차시 표기 확인 필요';
+      }
+      return '';
+    }
+
+    function buildLocalPdfSummary_(title, text) {
+      var cleanTitle = String(title || '').replace(/[_]+/g, ' ').replace(/\s+/g, ' ').trim();
+      var raw = String(text || '').replace(/\s+/g, ' ').trim();
+      var chasiNum = extractChasiNumber_(cleanTitle);
+      var prefix = (chasiNum < 9999) ? ('[' + chasiNum + '차시] ') : '';
+      var points = [];
+      if (/entry_alux|alux/i.test(raw)) points.push('Entry_Alux');
+      if (/손\s*인식|카메라/i.test(raw)) points.push('손 인식 제어');
+      if (/범위|함수\s*정의|변수/i.test(raw)) points.push('범위 변수·함수');
+      if (/roll|pitch|yaw|throttle|이륙|착륙/i.test(raw)) points.push('비행 제어');
+      if (/장애물|자율주행|미션/i.test(raw)) points.push('장애물 통과 미션');
+      if (/배터리|비상|안전|페어링/i.test(raw)) points.push('안전 점검');
+      var mismatch = detectBodyChasiMismatch_(cleanTitle, raw);
+      var bodyPart = points.length > 0 ? points.slice(0, 4).join('·') + ' 실습' : (cleanTitle + ' 실습');
+      var note = mismatch ? (' (' + mismatch + ')') : '';
+      return prefix + bodyPart + note;
+    }
+
+    async function buildRichPdfSummary_(title, text) {
+      var fallback = buildLocalPdfSummary_(title, text);
+      var url = (state.relaySettings && state.relaySettings.sheetUrl || '').trim();
+      if (!url.startsWith('https://script.google.com/') || window.location.protocol === 'file:') {
+        setDiagnosticLog(false, 'PDF 요약(' + title + '): 유효한 Apps Script URL 없음 또는 file:// 환경 → 로컬 요약 사용');
+        return fallback;
+      }
+      try {
+        var snippet = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 2200);
+        var mismatchHint = detectBodyChasiMismatch_(title, snippet);
+        var prompt = [
+          '아래 수업 PDF 정보를 바탕으로 수업 내용·활동 요소만 사실적으로 요약하세요(1문장, 95자 내외).',
+          '- 맨 앞에 [N차시] 형태로 차시 식별자를 붙이세요.',
+          '- 학생 평가 문구(흥미, 주도적, 성실, 역량, 완수 등)는 절대 쓰지 마세요.',
+          '- 구체적인 도구명(예: Entry_Alux), 변수/제어 요소, 미션 내용, 안전 점검 항목을 포함하세요.',
+          '- 파일명 차시와 본문 차시가 다르면 괄호로 짧게 병기하세요.',
+          mismatchHint ? ('- 참고: ' + mismatchHint) : '',
+          '파일명: ' + title,
+          '본문 발췌: ' + (snippet || '(추출 텍스트 없음 · 이미지 슬라이드 가능성, 파일명 기반 요약)')
+        ].filter(Boolean).join('\n');
+        var res = await fetch(url, {
+          method: 'POST',
+          redirect: 'follow',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'generate_saenggibu_text',
+            model: state.relaySettings.model || 'gemini-3.5-flash-lite',
+            prompt: prompt,
+            images: []
+          })
+        });
+        var rawText = await res.text();
+        if (!res.ok) {
+          setDiagnosticLog(false, 'PDF 요약(' + title + ') HTTP ' + res.status + ' → 로컬 요약 사용');
+          return fallback;
+        }
+        var parsed = null;
+        try { parsed = JSON.parse(rawText); } catch (_pErr) {
+          setDiagnosticLog(false, 'PDF 요약(' + title + ') JSON 파싱 실패: ' + rawText.slice(0, 140));
+          return fallback;
+        }
+        if (parsed && parsed.ok === false) {
+          setDiagnosticLog(false, 'PDF 요약(' + title + ') Apps Script 오류: ' + String(parsed.error || parsed.message || 'ok:false'));
+          return fallback;
+        }
+        var out = String((parsed && (parsed.text || parsed.draft || parsed.result)) || '')
+          .replace(/높은 흥미와 탐구심|주도적으로|뛰어난 문제해결 역량|미션을 완수/g, '')
+          .replace(/\s+/g, ' ')
+          .trim();
+        var chasiN = extractChasiNumber_(title);
+        if (chasiN < 9999 && !/^\[\s*\d+\s*차시\s*\]/.test(out)) {
+          out = '[' + chasiN + '차시] ' + out;
+        }
+        var mm = detectBodyChasiMismatch_(title, snippet);
+        if (mm && out.indexOf(mm) === -1) {
+          out = out + ' (' + mm + ')';
+        }
+        if (!out) {
+          setDiagnosticLog(false, 'PDF 요약(' + title + ') 응답 본문 비어 있음(text/draft/result 키 확인 필요)');
+          return fallback;
+        }
+        setDiagnosticLog(true, 'PDF 요약(' + title + ') AI 생성 완료');
+        return out;
+      } catch (_e) {
+        setDiagnosticLog(false, 'PDF 요약(' + title + ') 호출 예외: ' + String(_e));
+        return fallback;
+      }
+    }
+
+    async function regenerateSinglePdfSummary(pdfId) {
+      var target = (state.lessonPdfs || []).find(function(p) { return p.id === pdfId; });
+      if (!target) return;
+      showToast('"' + (target.title || 'PDF') + '" 요약을 다시 생성 중입니다...');
+      target.summary = await buildRichPdfSummary_(target.title || target.fileName || '', target.summary || target.title || '');
+      persistState();
+      renderLessonPdfSummaryBox();
+      showToast('요약을 다시 생성했습니다. 필요하면 직접 수정하세요.');
+    }
+
+    function updatePdfSummary(pdfId, val) {
+      var target = (state.lessonPdfs || []).find(function(p) { return p.id === pdfId; });
+      if (!target) return;
+      target.summary = val;
+      persistState();
+    }
+
+    function renderLessonPdfSummaryBox() {
+      var box = document.getElementById('lessonPdfSummaryBox');
+      var cntEl = document.getElementById('lessonPdfSummaryCountLabel');
+      var list = state.lessonPdfs || [];
+      if (cntEl) cntEl.textContent = list.length + '개';
+      if (!box) return;
+      if (list.length === 0) {
+        box.innerHTML = '<div class="bg-[#111317] border border-[rgba(255,255,255,0.2)] rounded-xl p-3 text-xs text-[#a8b2c1]">수업 PDF를 추가하면 차시별 핵심 요약이 자동 생성됩니다.</div>';
+        return;
+      }
+      box.innerHTML = list.map(function(p, idx) {
+        var sumVal = p.summary || buildLocalPdfSummary_(p.title, p.title);
+        return (
+          '<div class="bg-[#111317] border border-[rgba(255,255,255,0.25)] rounded-xl p-2.5 space-y-1.5">' +
+            '<div class="flex items-center justify-between gap-2">' +
+              '<div class="text-xs font-black text-[#f3f5f8] truncate">#' + (idx + 1) + ' ' + escapeHtml(p.title || '') + '</div>' +
+              '<button type="button" onclick="regenerateSinglePdfSummary(\'' + escapeAttr(p.id) + '\')" class="btn-secondary-dark px-2 py-0.5 rounded text-[11px] font-bold shrink-0">재요약</button>' +
+            '</div>' +
+            '<input type="text" value="' + escapeAttr(sumVal) + '" oninput="updatePdfSummary(\'' + escapeAttr(p.id) + '\', this.value)" class="work-input w-full rounded-lg px-2.5 py-1.5 text-xs" placeholder="자동 요약 결과(직접 수정 가능)" />' +
+          '</div>'
+        );
+      }).join('');
+    }
+
+    function updateCustomPromptTemplate(val) {
+      state.customPromptTemplate = val;
+      persistState();
+    }
+
+    function resetCustomPromptTemplate() {
+      state.customPromptTemplate = createDefaultState().customPromptTemplate;
+      persistState();
+      renderPromptEditor();
+      showToast('기본 프롬프트로 복원했습니다.');
+    }
+
+    function renderPromptEditor() {
+      var el = document.getElementById('customPromptTemplateInput');
+      if (el) el.value = state.customPromptTemplate || createDefaultState().customPromptTemplate;
+    }
+
+    function toggleIgnoreScoreRule(checked) {
+      state.ignoreScoreRule = Boolean(checked);
+      persistState();
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function escapeAttr(str) {
+      return escapeHtml(str).replace(/'/g, '&#39;');
+    }
+
+    function renderAll() {
+      document.getElementById('clubNameInput').value = state.clubName || '';
+      document.getElementById('clubMetaInput').value = state.clubMeta || '';
+      document.getElementById('defaultTargetBytesInput').value = state.defaultTargetBytes || 500;
+      updateTitleAndHeading();
+      syncTeacherEditUi();
+      renderRelaySettings();
+      renderHeaderAndSheetStatus();
+      renderDiagnosticLog();
+      renderLessonPdfList();
+      renderLessonPdfSummaryBox();
+      renderPromptEditor();
+      renderStudentList();
+      applySectionCollapseUi();
+    }
+
+    renderAll();
+  </script>
+</body>
+</html>
